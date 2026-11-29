@@ -52,7 +52,7 @@ input, select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radiu
 
 <div id="app" style="display:none;">
   <div class="header">
-    <span style="font-size:18px;font-weight:600;">风口订单系统（更新测试）</span>
+    <span style="font-size:18px;font-weight:600;">风口订单系统</span>
     <button class="btn-sm" style="background:transparent;border:1px solid white;color:white;" onclick="logout()">退出</button>
   </div>
   <div class="tabs">
@@ -138,8 +138,23 @@ async function logout() { await sb.auth.signOut(); location.reload(); }
 async function enterApp() {
   loginScreen.style.display = 'none';
   app.style.display = 'block';
+  await loadTypes();
   await loadOrders();
   if (!itemsList.children.length) addItem();
+}
+async function loadTypes() {
+  try {
+    const { data, error } = await sb.from('vent_types').select('name,price').order('id');
+    if (error || !data || !data.length) return;
+    const obj = {};
+    data.forEach(r => obj[r.name] = +r.price || 0);
+    prices = obj;
+    localStorage.setItem('vent_prices', JSON.stringify(prices));
+  } catch (e) {
+    // 没网就用手机里存的那份
+  }
+  renderPrices();
+  refreshTypeSelects();
 }
 async function loadOrders() {
   const { data } = await sb.from('orders').select('*').order('created_at', {ascending:false});
@@ -278,16 +293,21 @@ function renderPrices() {
     `<div style="margin-bottom:8px;display:flex;align-items:center;gap:8px;"><span style="flex:1;">${k}</span><input class="p-input" data-k="${k}" value="${v}" style="flex:1;"><button class="btn-sm" style="background:#ea4335;color:white;" onclick="deleteType('${k}')">删除</button></div>`
   ).join('');
 }
-function savePrices() {
+async function savePrices() {
   document.querySelectorAll('.p-input').forEach(i => prices[i.dataset.k] = +i.value || 0);
+  const rows = Object.entries(prices).map(([name, price]) => ({ name, price }));
+  const { error } = await sb.from('vent_types').upsert(rows, { onConflict: 'name' });
+  if (error) { alert(error.message); return; }
   localStorage.setItem('vent_prices', JSON.stringify(prices));
   alert('单价已保存');
 }
-function addType() {
+async function addType() {
   const name = (newTypeName.value || '').trim();
   const price = +newTypePrice.value || 0;
   if (!name) { alert('先填类型名称'); return; }
   if (prices[name] !== undefined) { alert('这个类型已经有了'); return; }
+  const { error } = await sb.from('vent_types').insert({ name, price });
+  if (error) { alert(error.message); return; }
   prices[name] = price;
   localStorage.setItem('vent_prices', JSON.stringify(prices));
   newTypeName.value = '';
@@ -295,8 +315,10 @@ function addType() {
   renderPrices();
   refreshTypeSelects();
 }
-function deleteType(name) {
+async function deleteType(name) {
   if (!confirm('确定删除「' + name + '」吗？')) return;
+  const { error } = await sb.from('vent_types').delete().eq('name', name);
+  if (error) { alert(error.message); return; }
   delete prices[name];
   localStorage.setItem('vent_prices', JSON.stringify(prices));
   renderPrices();
@@ -337,19 +359,23 @@ function pickType(name) {
   typePickerModal.style.display = 'none';
   calc();
 }
-function deleteTypeFromPicker(name) {
+async function deleteTypeFromPicker(name) {
   if (!confirm('确定删除「' + name + '」吗？')) return;
+  const { error } = await sb.from('vent_types').delete().eq('name', name);
+  if (error) { alert(error.message); return; }
   delete prices[name];
   localStorage.setItem('vent_prices', JSON.stringify(prices));
   renderTypePicker();
   refreshTypeSelects();
   renderPrices();
 }
-function addTypeFromPicker() {
+async function addTypeFromPicker() {
   const name = (pickerNewName.value || '').trim();
   const price = +pickerNewPrice.value || 0;
   if (!name) { alert('先填类型名称'); return; }
   if (prices[name] !== undefined) { alert('这个类型已经有了'); return; }
+  const { error } = await sb.from('vent_types').insert({ name, price });
+  if (error) { alert(error.message); return; }
   prices[name] = price;
   localStorage.setItem('vent_prices', JSON.stringify(prices));
   pickerNewName.value = '';

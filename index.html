@@ -23,6 +23,7 @@ input, select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radiu
 .btn-outline { background: white; color: #1a73e8; border: 1px solid #1a73e8; }
 .btn-success { background: #34a853; }
 .btn-sm { padding: 8px 12px; width: auto; font-size: 14px; }
+.type-btn { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 16px; margin-bottom: 8px; background: white; text-align: left; }
 .item-card { background: #f8f9fa; padding: 12px; border-radius: 10px; margin-bottom: 10px; }
 .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 .total { background: #e8f0fe; padding: 14px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; margin: 12px 0; }
@@ -87,6 +88,19 @@ input, select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radiu
 </div>
 
 <div class="modal" id="quoteModal"><div class="modal-content" id="quoteContent"></div></div>
+<div class="modal" id="typePickerModal">
+  <div class="modal-content">
+    <h3>选择风口类型</h3>
+    <div id="typePickerList"></div>
+    <div style="border-top:1px solid #eee;margin-top:12px;padding-top:12px;">
+      <div style="font-weight:bold;margin-bottom:8px;">添加新类型</div>
+      <input id="pickerNewName" placeholder="类型名称，如：电动风口">
+      <input id="pickerNewPrice" type="number" placeholder="单价（元/㎡）">
+      <button class="btn" onclick="addTypeFromPicker()">添加</button>
+    </div>
+    <button class="btn btn-outline" style="margin-top:12px;" onclick="typePickerModal.style.display='none'">关闭</button>
+  </div>
+</div>
 <div class="modal" id="payModal">
   <div class="modal-content">
     <h3>登记收款</h3>
@@ -136,8 +150,11 @@ function getOptions() { return Object.keys(prices).map(k=>`<option>${k}</option>
 function addItem(d={}) {
   const div = document.createElement('div');
   div.className = 'item-card';
+  const firstType = Object.keys(prices)[0] || '';
+  const curType = (d.type && prices[d.type] !== undefined) ? d.type : firstType;
   div.innerHTML = `<div class="grid3">
-    <select class="type" onchange="calc()">${getOptions()}</select>
+    <input type="hidden" class="type" value="${curType}">
+    <button type="button" class="type-btn" onclick="openTypePicker(this)">${curType} ▾</button>
     <input class="l" type="number" placeholder="长(mm)" value="${d.l||''}" oninput="calc()">
     <input class="w" type="number" placeholder="宽(mm)" value="${d.w||''}" oninput="calc()">
   </div>
@@ -146,7 +163,6 @@ function addItem(d={}) {
     <input class="note" placeholder="备注" value="${d.note||''}">
     <button class="btn-sm" style="background:#ea4335;color:white;" onclick="this.closest('.item-card').remove();calc()">删除</button>
   </div>`;
-  if (d.type) div.querySelector('.type').value = d.type;
   itemsList.appendChild(div);
   calc();
 }
@@ -287,12 +303,60 @@ function deleteType(name) {
   refreshTypeSelects();
 }
 function refreshTypeSelects() {
-  document.querySelectorAll('.type').forEach(s => {
-    const cur = s.value;
-    s.innerHTML = getOptions();
-    if (prices[cur] !== undefined) s.value = cur;
+  const first = Object.keys(prices)[0] || '';
+  document.querySelectorAll('.item-card').forEach(c => {
+    const t = c.querySelector('.type');
+    const b = c.querySelector('.type-btn');
+    if (!t || !b) return;
+    if (prices[t.value] === undefined) t.value = first;
+    b.textContent = t.value + ' ▾';
   });
   calc();
+}
+let currentTypeBtn = null;
+function openTypePicker(btn) {
+  currentTypeBtn = btn;
+  renderTypePicker();
+  typePickerModal.style.display = 'block';
+}
+function renderTypePicker() {
+  typePickerList.innerHTML = Object.entries(prices).map(([k,v]) =>
+    `<div style="display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid #eee;">
+      <span style="flex:1;" onclick="pickType('${k}')">${k}（¥${v}/㎡）</span>
+      <button class="btn-sm" style="background:#ea4335;color:white;" onclick="deleteTypeFromPicker('${k}')">删除</button>
+    </div>`
+  ).join('');
+}
+function pickType(name) {
+  if (!currentTypeBtn) return;
+  const card = currentTypeBtn.closest('.item-card');
+  if (card) {
+    card.querySelector('.type').value = name;
+    currentTypeBtn.textContent = name + ' ▾';
+  }
+  typePickerModal.style.display = 'none';
+  calc();
+}
+function deleteTypeFromPicker(name) {
+  if (!confirm('确定删除「' + name + '」吗？')) return;
+  delete prices[name];
+  localStorage.setItem('vent_prices', JSON.stringify(prices));
+  renderTypePicker();
+  refreshTypeSelects();
+  renderPrices();
+}
+function addTypeFromPicker() {
+  const name = (pickerNewName.value || '').trim();
+  const price = +pickerNewPrice.value || 0;
+  if (!name) { alert('先填类型名称'); return; }
+  if (prices[name] !== undefined) { alert('这个类型已经有了'); return; }
+  prices[name] = price;
+  localStorage.setItem('vent_prices', JSON.stringify(prices));
+  pickerNewName.value = '';
+  pickerNewPrice.value = '';
+  renderTypePicker();
+  refreshTypeSelects();
+  renderPrices();
 }
 function switchTab(name) {
   const names = ['new','list','summary','balance','price'];

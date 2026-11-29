@@ -82,7 +82,7 @@ input, select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radiu
     <div id="tab-list" style="display:none;"><div class="card" id="orderList"></div></div>
     <div id="tab-summary" style="display:none;"><div class="card" id="summaryBox"></div></div>
     <div id="tab-balance" style="display:none;"><div class="card" id="balanceBox"></div></div>
-    <div id="tab-price" style="display:none;"><div class="card" id="priceBox"></div><button class="btn" onclick="savePrices()">保存单价</button></div>
+    <div id="tab-price" style="display:none;"><div class="card" id="priceBox"></div><div class="card"><div style="font-weight:bold;margin-bottom:8px;">添加新类型</div><input id="newTypeName" placeholder="类型名称，如：电动风口"><input id="newTypePrice" type="number" placeholder="单价（元/㎡）"><button class="btn" onclick="addType()">添加</button></div><button class="btn" onclick="savePrices()">保存单价</button></div>
   </div>
 </div>
 
@@ -259,13 +259,40 @@ function previewQuote() {
 }
 function renderPrices() {
   priceBox.innerHTML = Object.entries(prices).map(([k,v]) => 
-    `<div style="margin-bottom:8px;">${k}<br><input class="p-input" data-k="${k}" value="${v}"></div>`
+    `<div style="margin-bottom:8px;display:flex;align-items:center;gap:8px;"><span style="flex:1;">${k}</span><input class="p-input" data-k="${k}" value="${v}" style="flex:1;"><button class="btn-sm" style="background:#ea4335;color:white;" onclick="deleteType('${k}')">删除</button></div>`
   ).join('');
 }
 function savePrices() {
   document.querySelectorAll('.p-input').forEach(i => prices[i.dataset.k] = +i.value || 0);
   localStorage.setItem('vent_prices', JSON.stringify(prices));
   alert('单价已保存');
+}
+function addType() {
+  const name = (newTypeName.value || '').trim();
+  const price = +newTypePrice.value || 0;
+  if (!name) { alert('先填类型名称'); return; }
+  if (prices[name] !== undefined) { alert('这个类型已经有了'); return; }
+  prices[name] = price;
+  localStorage.setItem('vent_prices', JSON.stringify(prices));
+  newTypeName.value = '';
+  newTypePrice.value = '';
+  renderPrices();
+  refreshTypeSelects();
+}
+function deleteType(name) {
+  if (!confirm('确定删除「' + name + '」吗？')) return;
+  delete prices[name];
+  localStorage.setItem('vent_prices', JSON.stringify(prices));
+  renderPrices();
+  refreshTypeSelects();
+}
+function refreshTypeSelects() {
+  document.querySelectorAll('.type').forEach(s => {
+    const cur = s.value;
+    s.innerHTML = getOptions();
+    if (prices[cur] !== undefined) s.value = cur;
+  });
+  calc();
 }
 function switchTab(name) {
   const names = ['new','list','summary','balance','price'];

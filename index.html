@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>风口订单系统</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root { --primary: #1a73e8; --success: #34a853; --danger: #ea4335; --warning: #f9ab00; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #f5f5f5; }
+body { font-family: -apple-system, "Microsoft YaHei", sans-serif; background: #f5f5f5; min-height: 100vh; }
+.header { background: #1a73e8; color: white; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; }
+.tabs { display: flex; background: white; border-bottom: 1px solid #eee; overflow-x: auto; }
+.tab { flex: 1; min-width: 60px; padding: 12px 4px; text-align: center; font-size: 13px; cursor: pointer; }
+.tab.active { color: #1a73e8; border-bottom: 3px solid #1a73e8; }
+.container { padding: 12px; max-width: 600px; margin: 0 auto; }
+.card { background: white; border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+input, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; margin-bottom: 8px; }
+.btn { background: #1a73e8; color: white; border: none; padding: 12px; border-radius: 8px; width: 100%; font-size: 15px; }
+.btn-row { display: flex; gap: 8px; }
+.btn-row .btn { flex: 1; }
+.btn-outline { background: white; color: #1a73e8; border: 1px solid #1a73e8; }
+.btn-success { background: #34a853; }
+.btn-sm { padding: 6px 10px; width: auto; font-size: 13px; }
+.item-card { background: #f8f9fa; padding: 12px; border-radius: 10px; margin-bottom: 10px; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.total { background: #e8f0fe; padding: 12px; border-radius: 10px; display: flex; justify-content: space-between; margin: 12px 0; }
+.price { font-size: 20px; font-weight: bold; color: #d93025; }
+.badge { padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+.badge-paid { background: #e6f4ea; color: #137333; }
+.badge-unpaid { background: #fce8e6; color: #c5221f; }
+.login-box { max-width: 360px; margin: 60px auto; }
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; }
+.modal-content { background: white; margin: 40px auto; max-width: 500px; padding: 20px; border-radius: 12px; }
+</style>
+</head>
+<body>
+<div id="loginScreen" class="login-box">
+  <div class="card">
+    <h2 style="text-align:center;margin-bottom:16px;">风口订单系统</h2>
+    <input id="email" type="email" placeholder="邮箱">
+    <input id="password" type="password" placeholder="密码">
+    <div class="btn-row">
+      <button class="btn" onclick="login()">登录</button>
+      <button class="btn btn-outline" onclick="signup()">注册</button>
+    </div>
+    <p id="loginMsg" style="color:#d93025;text-align:center;margin-top:8px;font-size:14px;"></p>
+  </div>
+</div>
+
+<div id="app" style="display:none;">
+  <div class="header">
+    <span>风口订单系统</span>
+    <button class="btn-sm" style="background:transparent;border:1px solid white;color:white;" onclick="logout()">退出</button>
+  </div>
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('new')">新建</div>
+    <div class="tab" onclick="switchTab('list')">历史</div>
+    <div class="tab" onclick="switchTab('summary')">年度</div>
+    <div class="tab" onclick="switchTab('balance')">尾款</div>
+    <div class="tab" onclick="switchTab('price')">单价</div>
+  </div>
+  <div class="container">
+    <div id="tab-new">
+      <div class="card">
+        <input id="custName" placeholder="客户名称 *">
+        <input id="custPhone" placeholder="电话">
+        <input id="custAddr" placeholder="地址">
+      </div>
+      <div id="itemsList"></div>
+      <button class="btn btn-outline" onclick="addItem()">+ 添加风口</button>
+      <div class="total">
+        <span>面积 <b id="totalArea">0</b> ㎡</span>
+        <span class="price" id="totalAmount">¥0</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-success" onclick="saveOrder()">保存</button>
+        <button class="btn" onclick="previewQuote()">报价单</button>
+      </div>
+    </div>
+    <div id="tab-list" style="display:none;"><div class="card" id="orderList"></div></div>
+    <div id="tab-summary" style="display:none;"><div class="card" id="summaryBox"></div></div>
+    <div id="tab-balance" style="display:none;"><div class="card" id="balanceBox"></div></div>
+    <div id="tab-price" style="display:none;"><div class="card" id="priceBox"></div><button class="btn" onclick="savePrices()">保存单价</button></div>
+  </div>
+</div>
+
+<div class="modal" id="quoteModal"><div class="modal-content" id="quoteContent"></div></div>
+<div class="modal" id="payModal">
+  <div class="modal-content">
+    <h3>登记收款</h3>
+    <input type="number" id="payAmount" placeholder="金额">
+    <div class="btn-row" style="margin-top:12px;">
+      <button class="btn btn-success" onclick="confirmPay()">确认</button>
+      <button class="btn btn-outline" onclick="document.getElementById('payModal').style.display='none'">取消</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const sb = window.supabase.createClient(
+  'https://yluigmkllumuxbarbcuz.supabase.co',
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlsdWlnbWtsbHVtdXhiYXJiY3V6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NDI1NzUsImV4cCI6MjExMTUxODU3NX0.ZDHJNSH0p4Bed31aFztJVdrDFIKBlG0u4vHW-hh7dqM'
+);
+const defaultPrices = {"单层百叶风口":85,"双层百叶风口":110,"方形散流器":95,"圆形散流器":105,"防雨百叶":130,"回风口单层":75,"回风口双层":95,"风管镀锌":65,"静压箱":120,"其他":100};
+let prices = JSON.parse(localStorage.getItem('vent_prices') || JSON.stringify(defaultPrices));
+let orders = [], user = null, payId = null;
+
+async function init() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) { user = session.user; enterApp(); }
+}
+async function signup() {
+  const { error } = await sb.auth.signUp({ email: email.value, password: password.value });
+  loginMsg.textContent = error ? error.message : '注册成功，请登录';
+}
+async function login() {
+  const { data, error } = await sb.auth.signInWithPassword({ email: email.value, password: password.value });
+  if (error) loginMsg.textContent = error.message;
+  else { user = data.user; enterApp(); }
+}
+async function logout() { await sb.auth.signOut(); location.reload(); }
+async function enterApp() {
+  loginScreen.style.display = 'none';
+  app.style.display = 'block';
+  await loadOrders();
+  addItem();
+}
+async function loadOrders() {
+  const { data } = await sb.from('orders').select('*').order('created_at', {ascending:false});
+  orders = data || [];
+  renderAll();
+}
+function getOptions() { return Object.keys(prices).map(k=>`<option>${k}</option>`).join(''); }
+function addItem(d={}) {
+  const div = document.createElement('div');
+  div.className = 'item-card';
+  div.innerHTML = `<div class="grid3">
+    <select class="type" onchange="calc()">${getOptions()}</select>
+    <input class="l" type="number" placeholder="长" value="${d.l||''}" oninput="calc()">
+    <input class="w" type="number" placeholder="宽" value="${d.w||''}" oninput="calc()">
+  </div>
+  <div class="grid3" style="margin-top:8px;">
+    <input class="qty" type="number" placeholder="数量" value="${d.qty||1}" oninput="calc()">
+    <input class="note" placeholder="备注" value="${d.note||''}">
+    <button class="btn-sm" style="background:#ea4335;color:white;" onclick="this.parentElement.parentElement.remove();calc()">删</button>
+  </div>`;
+  if (d.type) div.querySelector('.type').value = d.type;
+  itemsList.appendChild(div);
+  calc();
+}
+function calc() {
+  let a=0, m=0;
+  document.querySelectorAll('.item-card').forEach(c => {
+    const l=+c.querySelector('.l').value||0, w=+c.querySelector('.w').value||0, q=+c.querySelector('.qty').value||0;
+    const area = l/1000*w/1000*q;
+    a += area; m += area*(prices[c.querySelector('.type').value]||0);
+  });
+  totalArea.textContent = a.toFixed(3);
+  totalAmount.textContent = '¥'+m.toFixed(2);
+}
+async function saveOrder() {
+  if (!custName.value.trim()) return alert('填客户名');
+  const items = [];
+  document.querySelectorAll('.item-card').forEach(c => {
+    const type=c.querySelector('.type').value, l=+c.querySelector('.l').value||0, w=+c.querySelector('.w').value||0, q=+c.querySelector('.qty').value||0;
+    if (q<=0) return;
+    const area=l/1000*w/1000*q;
+    items.push({type,l,w,qty:q,area,price:prices[type]||0,amount:area*(prices[type]||0),note:c.querySelector('.note').value});
+  });
+  if (!items.length) return alert('加明细');
+  await sb.from('orders').insert({
+    user_id: user.id, customer: custName.value, phone: custPhone.value, address: custAddr.value,
+    items, total_area: items.reduce((s,i)=>s+i.area,0), total_amount: items.reduce((s,i)=>s+i.amount,0), paid:0
+  });
+  alert('已保存');
+  custName.value=custPhone.value=custAddr.value='';
+  itemsList.innerHTML='';
+  addItem();
+  loadOrders();
+}
+function renderAll() { renderList(); renderSummary(); renderBalance(); }
+function renderList() {
+  orderList.innerHTML = orders.map(o => {
+    const remain = o.total_amount - (o.paid||0);
+    const badge = remain<=0.01 ? '<span class="badge badge-paid">已结清</span>' : `<span class="badge badge-unpaid">待收¥${remain.toFixed(0)}</span>`;
+    return `<div style="padding:10px 0;border-bottom:1px solid #eee;">
+      <b>${o.customer}</b> ¥${o.total_amount.toFixed(0)} ${badge}<br>
+      <small>${new Date(o.created_at).toLocaleDateString()} · ${o.total_area.toFixed(2)}㎡</small><br>
+      <button class="btn-sm" onclick="openPay(${o.id})">收款</button>
+      <button class="btn-sm" style="background:#ea4335;color:white;" onclick="del(${o.id})">删</button>
+    </div>`;
+  }).join('') || '暂无订单';
+}
+function renderSummary() {
+  const y = new Date().getFullYear();
+  const list = orders.filter(o => new Date(o.created_at).getFullYear()===y);
+  const total = list.reduce((s,o)=>s+o.total_amount,0);
+  const paid = list.reduce((s,o)=>s+(o.paid||0),0);
+  summaryBox.innerHTML = `<h3>${y}年总结</h3>
+    <p>总额：¥${total.toFixed(0)}</p>
+    <p>已收：¥${paid.toFixed(0)}</p>
+    <p>未收：¥${(total-paid).toFixed(0)}</p>
+    <p>订单：${list.length}笔</p>`;
+}
+function renderBalance() {
+  const unpaid = orders.filter(o => (o.total_amount-(o.paid||0))>0.01);
+  const sum = unpaid.reduce((s,o)=>s+(o.total_amount-(o.paid||0)),0);
+  balanceBox.innerHTML = `<h3>待收尾款 ¥${sum.toFixed(0)}</h3>` + unpaid.map(o => 
+    `<div>${o.customer} 待收¥${(o.total_amount-(o.paid||0)).toFixed(0)} <button class="btn-sm" onclick="openPay(${o.id})">收款</button></div>`
+  ).join('') || '全部结清';
+}
+function openPay(id) { payId=id; payModal.style.display='block'; }
+async function confirmPay() {
+  const o = orders.find(x=>x.id===payId);
+  await sb.from('orders').update({paid:(o.paid||0)+(+payAmount.value||0)}).eq('id', payId);
+  payModal.style.display='none';
+  loadOrders();
+}
+async function del(id) { if(confirm('删除？')) { await sb.from('orders').delete().eq('id',id); loadOrders(); } }
+function previewQuote() {
+  let html='<h2 style="text-align:center;">报价单</h2><p>客户：'+custName.value+'</p><table border="1" width="100%" style="border-collapse:collapse;text-align:center;">';
+  let total=0;
+  document.querySelectorAll('.item-card').forEach(c => {
+    const type=c.querySelector('.type').value, l=c.querySelector('.l').value, w=c.querySelector('.w').value, q=+c.querySelector('.qty').value||0;
+    if(q<=0) return;
+    const area=l/1000*w/1000*q, amount=area*(prices[type]||0);
+    total+=amount;
+    html += `<tr><td>${type}</td><td>${l}×${w}</td><td>${q}</td><td>${amount.toFixed(0)}</td></tr>`;
+  });
+  html += `</table><h3 style="text-align:right;">合计 ¥${total.toFixed(2)}</h3><button class="btn" onclick="window.print()">打印</button><button class="btn btn-outline" onclick="quoteModal.style.display='none'">关闭</button>`;
+  quoteContent.innerHTML = html;
+  quoteModal.style.display = 'block';
+}
+function renderPrices() {
+  priceBox.innerHTML = Object.entries(prices).map(([k,v]) => `<div>${k}<input class="p" data-k="${k}" value="${v}"></div>`).join('');
+}
+function savePrices() {
+  document.querySelectorAll('.p').forEach(i => prices[i.dataset.k]=+i.value||0);
+  localStorage.setItem('vent_prices', JSON.stringify(prices));
+  alert('已保存');
+}
+function switchTab(name) {
+  ['new','list','summary','balance','price'].forEach((n,i) => {
+    document.querySelectorAll('.tab')[i].classList.toggle('active', n===name);
+    document.getElementById('tab-'+n).style.display = n===name?'block':'none';
+  });
+  if (name==='price') renderPrices();
+  renderAll();
+}
+init();
+</script>
+</body>
+</html>

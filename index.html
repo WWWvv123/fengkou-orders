@@ -61,6 +61,10 @@ input, select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radiu
     <div class="tab" onclick="switchTab('summary')">年度</div>
     <div class="tab" onclick="switchTab('balance')">尾款</div>
     <div class="tab" onclick="switchTab('price')">单价</div>
+    <div class="tab" onclick="switchTab('customers')">客户</div>
+    <div class="tab" onclick="switchTab('products')">产品</div>
+    <div class="tab" onclick="switchTab('inventory')">库存</div>
+    <div class="tab" onclick="switchTab('report')">报表</div>
   </div>
   <div class="container">
     <div id="tab-new">
@@ -84,6 +88,37 @@ input, select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radiu
     <div id="tab-summary" style="display:none;"><div class="card" id="summaryBox"></div></div>
     <div id="tab-balance" style="display:none;"><div class="card" id="balanceBox"></div></div>
     <div id="tab-price" style="display:none;"><div class="card" id="priceBox"></div><div class="card"><div style="font-weight:bold;margin-bottom:8px;">添加新类型</div><input id="newTypeName" placeholder="类型名称，如：电动风口"><input id="newTypePrice" type="number" placeholder="单价（元/㎡）"><button class="btn" onclick="addType()">添加</button></div><button class="btn" onclick="savePrices()">保存单价</button></div>
+    <div id="tab-customers" style="display:none;">
+      <div class="card">
+        <input id="custSearch" placeholder="搜索客户姓名或手机号…" oninput="renderCustomers()">
+        <input id="newCustName" placeholder="姓名 *">
+        <input id="newCustPhone" placeholder="电话">
+        <input id="newCustAddr" placeholder="地址">
+        <input id="newCustNote" placeholder="备注">
+        <button class="btn" onclick="addCustomer()">添加客户</button>
+      </div>
+      <div class="card" id="customerList"></div>
+    </div>
+    <div id="tab-products" style="display:none;">
+      <div class="card">
+        <input id="newProdName" placeholder="产品名称 *">
+        <input id="newProdSpec" placeholder="规格">
+        <input id="newProdPrice" type="number" placeholder="价格（元）">
+        <input id="newProdImg" placeholder="图片地址（选填）">
+        <button class="btn" onclick="addProduct()">添加产品</button>
+      </div>
+      <div class="card" id="productList"></div>
+    </div>
+    <div id="tab-inventory" style="display:none;">
+      <div class="card">
+        <input id="newInvMaterial" placeholder="材料名称 *">
+        <input id="newInvStock" type="number" placeholder="数量">
+        <input id="newInvUnit" placeholder="单位，如：个 / 米 / 张">
+        <button class="btn" onclick="addInventory()">添加材料</button>
+      </div>
+      <div class="card" id="inventoryList"></div>
+    </div>
+    <div id="tab-report" style="display:none;"><div class="card" id="reportBox"></div></div>
   </div>
 </div>
 
@@ -120,6 +155,8 @@ const sb = window.supabase.createClient(
 const defaultPrices = {"单层百叶风口":85,"双层百叶风口":110,"方形散流器":95,"圆形散流器":105,"防雨百叶":130,"回风口单层":75,"回风口双层":95,"风管镀锌":65,"静压箱":120,"其他":100};
 let prices = JSON.parse(localStorage.getItem('vent_prices') || JSON.stringify(defaultPrices));
 let orders = [], user = null, payId = null;
+let customers = [], products = [], inventory = [];
+let customersTableOk = true, productsTableOk = true, inventoryTableOk = true;
 
 async function init() {
   const { data: { session } } = await sb.auth.getSession();
@@ -140,6 +177,9 @@ async function enterApp() {
   app.style.display = 'block';
   await loadTypes();
   await loadOrders();
+  await loadCustomers();
+  await loadProducts();
+  await loadInventory();
   if (!itemsList.children.length) addItem();
 }
 async function loadTypes() {
@@ -212,7 +252,7 @@ async function saveOrder() {
   addItem();
   loadOrders();
 }
-function renderAll() { renderList(); renderSummary(); renderBalance(); }
+function renderAll() { renderList(); renderSummary(); renderBalance(); renderReport(); }
 function renderList() {
   orderList.innerHTML = orders.map(o => {
     const remain = o.total_amount - (o.paid||0);
@@ -384,8 +424,183 @@ async function addTypeFromPicker() {
   refreshTypeSelects();
   renderPrices();
 }
+// ---- 客户管理：customers 表（共用，不按用户隔离） ----
+async function loadCustomers() {
+  try {
+    const { data, error } = await sb.from('customers').select('*').order('created_at', { ascending: false });
+    if (error) throw error;
+    customers = data || [];
+    customersTableOk = true;
+  } catch (e) {
+    customers = [];
+    customersTableOk = false;
+  }
+  renderCustomers();
+}
+function renderCustomers() {
+  const box = document.getElementById('customerList');
+  if (!box) return;
+  if (!customersTableOk) { box.innerHTML = '<div style="text-align:center;color:#999;padding:20px;">客户表还没建好，建好表后重新打开就能用</div>'; return; }
+  const kw = (document.getElementById('custSearch').value || '').trim();
+  const list = customers.filter(c => !kw || (c.name || '').includes(kw) || (c.phone || '').includes(kw));
+  box.innerHTML = list.map(c => `<div style="padding:12px 0;border-bottom:1px solid #eee;">
+      <div style="display:flex;justify-content:space-between;"><b>${c.name || ''}</b><a href="tel:${c.phone || ''}" style="color:#1a73e8;">${c.phone || ''}</a></div>
+      <small style="color:#666;">${c.address || ''}${c.note ? ' · ' + c.note : ''}</small><br>
+      <button class="btn-sm" style="background:#ea4335;color:white;margin-top:6px;" onclick="delCustomer(${c.id})">删除</button>
+    </div>`).join('') || '<div style="text-align:center;color:#999;padding:20px;">暂无客户</div>';
+}
+async function addCustomer() {
+  const name = (document.getElementById('newCustName').value || '').trim();
+  if (!name) return alert('请填写客户姓名');
+  const { error } = await sb.from('customers').insert({
+    name,
+    phone: document.getElementById('newCustPhone').value.trim(),
+    address: document.getElementById('newCustAddr').value.trim(),
+    note: document.getElementById('newCustNote').value.trim()
+  });
+  if (error) return alert(error.message);
+  document.getElementById('newCustName').value = '';
+  document.getElementById('newCustPhone').value = '';
+  document.getElementById('newCustAddr').value = '';
+  document.getElementById('newCustNote').value = '';
+  loadCustomers();
+}
+async function delCustomer(id) {
+  if (!confirm('确定删除这个客户？')) return;
+  await sb.from('customers').delete().eq('id', id);
+  loadCustomers();
+}
+// ---- 产品图册：products 表（共用） ----
+async function loadProducts() {
+  try {
+    const { data, error } = await sb.from('products').select('*').order('created_at', { ascending: false });
+    if (error) throw error;
+    products = data || [];
+    productsTableOk = true;
+  } catch (e) {
+    products = [];
+    productsTableOk = false;
+  }
+  renderProducts();
+}
+function renderProducts() {
+  const box = document.getElementById('productList');
+  if (!box) return;
+  if (!productsTableOk) { box.innerHTML = '<div style="text-align:center;color:#999;padding:20px;">产品表还没建好，建好表后重新打开就能用</div>'; return; }
+  box.innerHTML = products.map(p => `<div style="padding:12px 0;border-bottom:1px solid #eee;">
+      ${p.image_url ? `<img src="${p.image_url}" style="width:100%;border-radius:8px;margin-bottom:8px;" onerror="this.style.display='none'">` : ''}
+      <div style="display:flex;justify-content:space-between;"><b>${p.name || ''}</b><span class="price" style="font-size:18px;">¥${(+p.price || 0).toFixed(2)}</span></div>
+      <small style="color:#666;">${p.spec || ''}</small><br>
+      <button class="btn-sm" style="background:#ea4335;color:white;margin-top:6px;" onclick="delProduct(${p.id})">删除</button>
+    </div>`).join('') || '<div style="text-align:center;color:#999;padding:20px;">暂无产品</div>';
+}
+async function addProduct() {
+  const name = (document.getElementById('newProdName').value || '').trim();
+  if (!name) return alert('请填写产品名称');
+  const { error } = await sb.from('products').insert({
+    name,
+    spec: document.getElementById('newProdSpec').value.trim(),
+    price: +document.getElementById('newProdPrice').value || 0,
+    image_url: document.getElementById('newProdImg').value.trim() || null
+  });
+  if (error) return alert(error.message);
+  document.getElementById('newProdName').value = '';
+  document.getElementById('newProdSpec').value = '';
+  document.getElementById('newProdPrice').value = '';
+  document.getElementById('newProdImg').value = '';
+  loadProducts();
+}
+async function delProduct(id) {
+  if (!confirm('确定删除这个产品？')) return;
+  await sb.from('products').delete().eq('id', id);
+  loadProducts();
+}
+// ---- 材料库存：inventory 表（共用） ----
+async function loadInventory() {
+  try {
+    const { data, error } = await sb.from('inventory').select('*').order('created_at', { ascending: false });
+    if (error) throw error;
+    inventory = data || [];
+    inventoryTableOk = true;
+  } catch (e) {
+    inventory = [];
+    inventoryTableOk = false;
+  }
+  renderInventory();
+}
+function renderInventory() {
+  const box = document.getElementById('inventoryList');
+  if (!box) return;
+  if (!inventoryTableOk) { box.innerHTML = '<div style="text-align:center;color:#999;padding:20px;">库存表还没建好，建好表后重新打开就能用</div>'; return; }
+  box.innerHTML = inventory.map(m => `<div style="padding:12px 0;border-bottom:1px solid #eee;">
+      <div style="display:flex;justify-content:space-between;align-items:center;"><b>${m.material || ''}</b><span>库存 <b>${+m.stock || 0}</b> ${m.unit || ''}</span></div>
+      <div style="margin-top:6px;">
+        <button class="btn-sm" onclick="changeStock(${m.id}, 1)">+1</button>
+        <button class="btn-sm" onclick="changeStock(${m.id}, -1)">-1</button>
+        <button class="btn-sm" style="background:#ea4335;color:white;" onclick="delInventory(${m.id})">删除</button>
+      </div>
+    </div>`).join('') || '<div style="text-align:center;color:#999;padding:20px;">暂无材料</div>';
+}
+async function addInventory() {
+  const material = (document.getElementById('newInvMaterial').value || '').trim();
+  if (!material) return alert('请填写材料名称');
+  const { error } = await sb.from('inventory').insert({
+    material,
+    stock: +document.getElementById('newInvStock').value || 0,
+    unit: document.getElementById('newInvUnit').value.trim()
+  });
+  if (error) return alert(error.message);
+  document.getElementById('newInvMaterial').value = '';
+  document.getElementById('newInvStock').value = '';
+  document.getElementById('newInvUnit').value = '';
+  loadInventory();
+}
+async function changeStock(id, delta) {
+  const row = inventory.find(x => x.id === id);
+  if (!row) return;
+  const next = Math.max(0, (+row.stock || 0) + delta);
+  const { error } = await sb.from('inventory').update({ stock: next }).eq('id', id);
+  if (error) return alert(error.message);
+  loadInventory();
+}
+async function delInventory(id) {
+  if (!confirm('确定删除这种材料？')) return;
+  await sb.from('inventory').delete().eq('id', id);
+  loadInventory();
+}
+// ---- 经营报表：用现有 orders 表算，只读 ----
+function renderReport() {
+  const box = document.getElementById('reportBox');
+  if (!box) return;
+  const totalCount = orders.length;
+  const totalAmount = orders.reduce((s,o)=>s + (+o.total_amount||0), 0);
+  const totalPaid = orders.reduce((s,o)=>s + (+o.paid||0), 0);
+  const now = new Date();
+  const monthList = orders.filter(o => { const d = new Date(o.created_at); return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth(); });
+  const monthCount = monthList.length;
+  const monthAmount = monthList.reduce((s,o)=>s + (+o.total_amount||0), 0);
+  const byType = {};
+  orders.forEach(o => (o.items || []).forEach(it => {
+    const t = it.type || '其他';
+    if (!byType[t]) byType[t] = { qty: 0, amount: 0 };
+    byType[t].qty += (+it.qty || 0);
+    byType[t].amount += (+it.amount || 0);
+  }));
+  const typeRows = Object.entries(byType).map(([t,v]) =>
+    `<div style="padding:8px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;"><span>${t} × ${v.qty}</span><span>¥${v.amount.toFixed(0)}</span></div>`
+  ).join('') || '<p style="color:#999;">暂无数据</p>';
+  box.innerHTML = `<h3>经营报表</h3>
+    <p style="margin:8px 0;">订单总数：<b>${totalCount}</b></p>
+    <p style="margin:8px 0;">总金额：<b>¥${totalAmount.toFixed(0)}</b></p>
+    <p style="margin:8px 0;">已收总额：<b>¥${totalPaid.toFixed(0)}</b></p>
+    <p style="margin:8px 0;">未收总额：<b style="color:#d93025;">¥${(totalAmount-totalPaid).toFixed(0)}</b></p>
+    <p style="margin:8px 0;">本月订单：<b>${monthCount}</b> 笔</p>
+    <p style="margin:8px 0;">本月金额：<b>¥${monthAmount.toFixed(0)}</b></p>
+    <h4 style="margin:12px 0 4px;">按风口类型汇总</h4>
+    ${typeRows}`;
+}
 function switchTab(name) {
-  const names = ['new','list','summary','balance','price'];
+  const names = ['new','list','summary','balance','price','customers','products','inventory','report'];
   document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', names[i] === name));
   names.forEach(n => document.getElementById('tab-'+n).style.display = n === name ? 'block' : 'none');
   if (name === 'price') renderPrices();

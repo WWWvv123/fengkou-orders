@@ -11,8 +11,8 @@
 html, body { height: 100%; background: #f5f5f5; }
 body { font-family: -apple-system, "Microsoft YaHei", sans-serif; padding-top: 40px; padding-bottom: env(safe-area-inset-bottom); }
 .header { background: #1a73e8; color: white; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 40px; z-index: 10; }
-.tabs { display: flex; background: white; border-bottom: 1px solid #eee; position: sticky; top: 92px; z-index: 9; }
-.tab { flex: 1; padding: 12px 4px; text-align: center; font-size: 14px; cursor: pointer; }
+.tabs { display: flex; background: white; border-bottom: 1px solid #eee; position: sticky; top: 92px; z-index: 9; overflow-x: auto; scrollbar-width: none; }
+.tab { flex: 1 0 auto; padding: 12px 10px; text-align: center; font-size: 14px; cursor: pointer; white-space: nowrap; }
 .tab.active { color: #1a73e8; border-bottom: 3px solid #1a73e8; }
 .container { padding: 12px; max-width: 600px; margin: 0 auto; min-height: calc(100vh - 100px); }
 .card { background: white; border-radius: 12px; padding: 16px; margin-bottom: 12px; }
@@ -34,6 +34,13 @@ input, select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radiu
 .login-box { max-width: 360px; margin: 40px auto; }
 .modal { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; z-index: 100; }
 .modal-content { background: white; margin: 20px; padding: 20px; border-radius: 12px; max-height: 90vh; overflow: auto; }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stat-box { background: #f8f9fa; border-radius: 10px; padding: 12px; }
+.stat-box b { font-size: 20px; }
+.stat-box span { color: #666; font-size: 13px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.muted { color: #666; font-size: 13px; }
+textarea { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 16px; margin-bottom: 8px; background: white; font-family: inherit; }
 </style>
 </head>
 <body>
@@ -47,6 +54,7 @@ input, select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radiu
       <button class="btn btn-outline" onclick="signup()">注册</button>
     </div>
     <p id="loginMsg" style="color:#d93025;text-align:center;margin-top:8px;"></p>
+    <p style="color:#666;text-align:center;font-size:13px;margin-top:8px;">注册请用与桌面账号相同的邮箱和密码，一个账号手机和电脑同时用</p>
   </div>
 </div>
 
@@ -65,6 +73,14 @@ input, select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radiu
     <div class="tab" onclick="switchTab('products')">产品</div>
     <div class="tab" onclick="switchTab('inventory')">库存</div>
     <div class="tab" onclick="switchTab('report')">报表</div>
+    <div class="tab" onclick="switchTab('overview')">概览</div>
+    <div class="tab" onclick="switchTab('orders')">订单</div>
+    <div class="tab" onclick="switchTab('quotes')">报价</div>
+    <div class="tab" onclick="switchTab('ai')">AI助手</div>
+    <div class="tab" onclick="switchTab('acquisition')">获客</div>
+    <div class="tab" onclick="switchTab('employees')">员工</div>
+    <div class="tab" onclick="switchTab('payroll')">工资</div>
+    <div class="tab" onclick="switchTab('settings')">设置</div>
   </div>
   <div class="container">
     <div id="tab-new">
@@ -93,6 +109,7 @@ input, select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radiu
         <input id="custSearch" placeholder="搜索客户姓名或手机号…" oninput="renderCustomers()">
         <input id="newCustName" placeholder="姓名 *">
         <input id="newCustPhone" placeholder="电话">
+        <input id="newCustWechat" placeholder="微信">
         <input id="newCustAddr" placeholder="地址">
         <input id="newCustNote" placeholder="备注">
         <button class="btn" onclick="addCustomer()">添加客户</button>
@@ -103,7 +120,25 @@ input, select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radiu
       <div class="card">
         <input id="newProdName" placeholder="产品名称 *">
         <input id="newProdSpec" placeholder="规格">
-        <input id="newProdPrice" type="number" placeholder="价格（元）">
+        <input id="newProdCat" placeholder="分类，如：百叶风口 / 散流器">
+        <div class="row2">
+          <input id="newProdSqm" type="number" placeholder="按平米价">
+          <input id="newProdMeter" type="number" placeholder="按米价">
+        </div>
+        <div class="row2">
+          <input id="newProdPiece" type="number" placeholder="按件价">
+          <select id="newProdMode">
+            <option value="sqm">默认：按平米</option>
+            <option value="meter">默认：按米</option>
+            <option value="piece">默认：按件</option>
+          </select>
+        </div>
+        <div class="row2">
+          <input id="newProdMargin" type="number" placeholder="利润率%">
+          <input id="newProdTags" placeholder="标签，逗号隔开">
+        </div>
+        <input id="newProdPrice" type="number" placeholder="单价（元，旧字段，留空则用默认计价）">
+        <input id="newProdDesc" placeholder="描述">
         <input id="newProdImg" placeholder="图片地址（选填）">
         <button class="btn" onclick="addProduct()">添加产品</button>
       </div>
@@ -112,13 +147,151 @@ input, select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radiu
     <div id="tab-inventory" style="display:none;">
       <div class="card">
         <input id="newInvMaterial" placeholder="材料名称 *">
-        <input id="newInvStock" type="number" placeholder="数量">
-        <input id="newInvUnit" placeholder="单位，如：个 / 米 / 张">
+        <input id="newInvCode" placeholder="编码">
+        <div class="row2">
+          <input id="newInvStock" type="number" placeholder="数量（余量）">
+          <input id="newInvUnit" placeholder="单位，如：个 / 米 / 张">
+        </div>
+        <div class="row2">
+          <input id="newInvLen" type="number" placeholder="库存长度（米）">
+          <input id="newInvWeight" type="number" placeholder="米重（kg/米）">
+        </div>
+        <div class="row2">
+          <input id="newInvFinish" placeholder="表面处理">
+          <input id="newInvWidth" type="number" placeholder="板宽（mm）">
+        </div>
+        <div class="row2">
+          <input id="newInvPackUnit" placeholder="包装单位，如：pack">
+          <input id="newInvPackQty" type="number" placeholder="每包数量">
+        </div>
+        <div class="row2">
+          <input id="newInvStockUnit" placeholder="库存单位">
+          <input id="newInvConsumeUnit" placeholder="消耗单位">
+        </div>
+        <div class="row2">
+          <input id="newInvPrice" type="number" placeholder="单价（元）">
+          <label style="display:flex;align-items:center;gap:6px;font-size:14px;"><input type="checkbox" id="newInvCut" style="width:auto;margin:0;"> 参与切割</label>
+        </div>
         <button class="btn" onclick="addInventory()">添加材料</button>
       </div>
       <div class="card" id="inventoryList"></div>
     </div>
-    <div id="tab-report" style="display:none;"><div class="card" id="reportBox"></div></div>
+    <div id="tab-report" style="display:none;">
+      <div class="card">
+        <div class="row2">
+          <input id="repStart" type="date">
+          <input id="repEnd" type="date">
+        </div>
+        <button class="btn" onclick="renderReport()">筛选</button>
+      </div>
+      <div class="card" id="reportBox"></div>
+      <div class="card">
+        <div style="font-weight:bold;margin-bottom:8px;">记一笔支出</div>
+        <input id="newExpAmount" type="number" placeholder="金额">
+        <input id="newExpDate" type="date">
+        <input id="newExpCat" placeholder="类别，如：材料 / 工资 / 运费">
+        <input id="newExpDesc" placeholder="备注">
+        <button class="btn" onclick="addExpense()">添加支出</button>
+      </div>
+      <div class="card" id="expenseList"></div>
+    </div>
+    <div id="tab-overview" style="display:none;"><div class="card" id="overviewBox"></div></div>
+    <div id="tab-orders" style="display:none;">
+      <div class="card">
+        <input id="mgmtSearch" placeholder="搜客户名、电话…" oninput="renderOrdersMgmt()">
+        <select id="mgmtStatus" onchange="renderOrdersMgmt()">
+          <option value="">全部状态</option>
+          <option value="PENDING">待确认</option>
+          <option value="CONFIRMED">已确认</option>
+          <option value="IN_PRODUCTION">生产中</option>
+          <option value="READY_TO_SHIP">待发货</option>
+          <option value="SHIPPED">已发货</option>
+          <option value="COMPLETED">已完成</option>
+        </select>
+      </div>
+      <div class="card" id="ordersMgmtList"></div>
+    </div>
+    <div id="tab-quotes" style="display:none;">
+      <div class="card">
+        <select id="quoteCust"></select>
+        <div id="quoteItems"></div>
+        <button class="btn btn-outline" style="margin-bottom:12px;" onclick="addQuoteItem()">+ 添加明细</button>
+        <div class="total"><span>合计</span><span class="price" id="quoteTotal">¥0.00</span></div>
+        <button class="btn btn-success" onclick="saveQuote()">保存报价</button>
+      </div>
+      <div class="card" id="quoteList"></div>
+    </div>
+    <div id="tab-ai" style="display:none;">
+      <div class="card" id="aiChat" style="min-height:200px;"></div>
+      <div class="card">
+        <textarea id="aiInput" rows="3" placeholder="问点什么，比如：帮我写一段风口报价单的介绍…"></textarea>
+        <div class="btn-row">
+          <button class="btn" onclick="sendAi()">发送</button>
+          <button class="btn btn-outline" onclick="aiMessages=[];renderAiChat()">清空对话</button>
+        </div>
+        <p class="muted" style="margin-top:8px;">密钥在“设置”里填，只存在你手机上，不会发给别人。</p>
+      </div>
+    </div>
+    <div id="tab-acquisition" style="display:none;"><div class="card" id="acqList"></div></div>
+    <div id="tab-employees" style="display:none;">
+      <div class="card">
+        <input id="empSearch" placeholder="搜索姓名或用户名…" oninput="renderEmployees()">
+        <input id="newEmpName" placeholder="姓名 *">
+        <input id="newEmpUsername" placeholder="用户名（登录用） *">
+        <input id="newEmpPhone" placeholder="电话">
+        <select id="newEmpRole">
+          <option value="worker">工人</option>
+          <option value="finance">财务</option>
+        </select>
+        <input id="newEmpInitPass" type="password" placeholder="初始密码（至少6位，同步到电脑建账号用）">
+        <button class="btn" onclick="addEmployee()">添加员工</button>
+        <p class="muted" style="margin-top:8px;">新建员工同步到电脑后，初始密码用一次就会从云端清除，记得让员工第一次登录就改密码。厂长账号不能在手机上新建或删除。</p>
+      </div>
+      <div class="card" id="employeeList"></div>
+    </div>
+    <div id="tab-payroll" style="display:none;">
+      <div class="card">
+        <div class="row2">
+          <input id="payMonth" type="month">
+          <button class="btn" onclick="loadSalaryRecords()">查看</button>
+        </div>
+        <button class="btn btn-success" onclick="generatePayroll()">按派工自动生成本月工资</button>
+        <p class="muted" style="margin-top:8px;">按当月已确认/已完成订单里的派工和计件规则自动算，算完是草稿，可以再改。算不出的留手工填。</p>
+      </div>
+      <div class="card" id="salaryList"></div>
+      <div class="card">
+        <div style="font-weight:bold;margin-bottom:8px;">手工记一笔工资</div>
+        <select id="newSalEmp"></select>
+        <div class="row2">
+          <input id="newSalBase" type="number" placeholder="底薪">
+          <input id="newSalComm" type="number" placeholder="提成">
+        </div>
+        <div class="row2">
+          <input id="newSalAllow" type="number" placeholder="补贴">
+          <input id="newSalDeduct" type="number" placeholder="扣款">
+        </div>
+        <div class="row2">
+          <input id="newSalExtra" type="number" placeholder="计件金额">
+          <select id="newSalStatus"><option value="DRAFT">草稿</option><option value="CONFIRMED">已确认</option></select>
+        </div>
+        <button class="btn" onclick="addSalaryRecord()">添加工资记录</button>
+      </div>
+    </div>
+    <div id="tab-settings" style="display:none;">
+      <div class="card">
+        <div style="font-weight:bold;margin-bottom:8px;">AI 设置</div>
+        <input id="aiBaseUrl" placeholder="接口地址">
+        <input id="aiModel" placeholder="模型，如：qwen-plus">
+        <input id="aiKey" type="password" placeholder="密钥（只存手机本地）">
+        <button class="btn" onclick="saveAiSettings()">保存 AI 设置</button>
+        <p class="muted" style="margin-top:8px;">默认是百炼兼容接口；DeepSeek 的地址是 https://api.deepseek.com/v1，模型 deepseek-chat。</p>
+      </div>
+      <div class="card">
+        <div style="font-weight:bold;margin-bottom:8px;">账号</div>
+        <p id="settingsUser" class="muted"></p>
+        <button class="btn btn-outline" style="margin-top:8px;" onclick="logout()">退出登录</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -136,6 +309,10 @@ input, select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radiu
     <button class="btn btn-outline" style="margin-top:12px;" onclick="typePickerModal.style.display='none'">关闭</button>
   </div>
 </div>
+<div class="modal" id="orderModal"><div class="modal-content" id="orderModalContent"></div></div>
+<div class="modal" id="custModal"><div class="modal-content" id="custModalContent"></div></div>
+<div class="modal" id="empModal"><div class="modal-content" id="empModalContent"></div></div>
+<div class="modal" id="salModal"><div class="modal-content" id="salModalContent"></div></div>
 <div class="modal" id="payModal">
   <div class="modal-content">
     <h3>登记收款</h3>
@@ -156,6 +333,13 @@ const defaultPrices = {"单层百叶风口":85,"双层百叶风口":110,"方形�
 let prices = JSON.parse(localStorage.getItem('vent_prices') || JSON.stringify(defaultPrices));
 let orders = [], user = null, payId = null;
 let customers = [], products = [], inventory = [];
+let quotes = [], expenses = [], acquisitionItems = [], aiMessages = [];
+let employees = [], salaryRecords = [];
+let quotesTableOk = true, expensesTableOk = true, acqTableOk = true;
+let employeesTableOk = true, salaryTableOk = true;
+let editOrderId = null, detailCustId = null, editEmpId = null, editSalId = null;
+const ORDER_STATUS = { PENDING: '待确认', CONFIRMED: '已确认', IN_PRODUCTION: '生产中', READY_TO_SHIP: '待发货', SHIPPED: '已发货', COMPLETED: '已完成' };
+function money(n) { return '¥' + (+n || 0).toFixed(0); }
 let customersTableOk = true, productsTableOk = true, inventoryTableOk = true;
 
 async function init() {
@@ -180,6 +364,12 @@ async function enterApp() {
   await loadCustomers();
   await loadProducts();
   await loadInventory();
+  await loadQuotes();
+  await loadExpenses();
+  await loadAcquisition();
+  await loadEmployees();
+  await loadSalaryRecords();
+  showSettingsUser();
   if (!itemsList.children.length) addItem();
 }
 async function loadTypes() {
@@ -252,7 +442,7 @@ async function saveOrder() {
   addItem();
   loadOrders();
 }
-function renderAll() { renderList(); renderSummary(); renderBalance(); renderReport(); }
+function renderAll() { renderList(); renderSummary(); renderBalance(); renderReport(); renderOverview(); renderOrdersMgmt(); renderQuotes(); renderExpenses(); renderAcquisition(); renderEmployees(); renderSalaryRecords(); }
 function renderList() {
   orderList.innerHTML = orders.map(o => {
     const remain = o.total_amount - (o.paid||0);
@@ -443,11 +633,16 @@ function renderCustomers() {
   if (!customersTableOk) { box.innerHTML = '<div style="text-align:center;color:#999;padding:20px;">客户表还没建好，建好表后重新打开就能用</div>'; return; }
   const kw = (document.getElementById('custSearch').value || '').trim();
   const list = customers.filter(c => !kw || (c.name || '').includes(kw) || (c.phone || '').includes(kw));
-  box.innerHTML = list.map(c => `<div style="padding:12px 0;border-bottom:1px solid #eee;">
+  box.innerHTML = list.map(c => {
+    const st = custStats(c);
+    return `<div style="padding:12px 0;border-bottom:1px solid #eee;">
       <div style="display:flex;justify-content:space-between;"><b>${c.name || ''}</b><a href="tel:${c.phone || ''}" style="color:#1a73e8;">${c.phone || ''}</a></div>
-      <small style="color:#666;">${c.address || ''}${c.note ? ' · ' + c.note : ''}</small><br>
+      <small style="color:#666;">${c.address || ''}${c.wechat ? ' · 微信：' + c.wechat : ''}${c.note ? ' · ' + c.note : ''}</small><br>
+      <small style="color:#666;">订单 ${st.total_orders} 笔 · 累计 ${money(st.total_spent)} · 欠款 <b style="color:#d93025;">${money(st.unpaid_amount)}</b> · 余额 ${money(st.balance)}</small><br>
+      <button class="btn-sm" style="margin-top:6px;" onclick="openCustDetail(${c.id})">详情 / 交易</button>
       <button class="btn-sm" style="background:#ea4335;color:white;margin-top:6px;" onclick="delCustomer(${c.id})">删除</button>
-    </div>`).join('') || '<div style="text-align:center;color:#999;padding:20px;">暂无客户</div>';
+    </div>`;
+  }).join('') || '<div style="text-align:center;color:#999;padding:20px;">暂无客户</div>';
 }
 async function addCustomer() {
   const name = (document.getElementById('newCustName').value || '').trim();
@@ -455,12 +650,14 @@ async function addCustomer() {
   const { error } = await sb.from('customers').insert({
     name,
     phone: document.getElementById('newCustPhone').value.trim(),
+    wechat: document.getElementById('newCustWechat').value.trim(),
     address: document.getElementById('newCustAddr').value.trim(),
     note: document.getElementById('newCustNote').value.trim()
   });
   if (error) return alert(error.message);
   document.getElementById('newCustName').value = '';
   document.getElementById('newCustPhone').value = '';
+  document.getElementById('newCustWechat').value = '';
   document.getElementById('newCustAddr').value = '';
   document.getElementById('newCustNote').value = '';
   loadCustomers();
@@ -487,27 +684,41 @@ function renderProducts() {
   const box = document.getElementById('productList');
   if (!box) return;
   if (!productsTableOk) { box.innerHTML = '<div style="text-align:center;color:#999;padding:20px;">产品表还没建好，建好表后重新打开就能用</div>'; return; }
-  box.innerHTML = products.map(p => `<div style="padding:12px 0;border-bottom:1px solid #eee;">
+  box.innerHTML = products.map(p => {
+    const mode = p.default_pricing_mode || 'sqm';
+    const modeName = { sqm: '按平米', meter: '按米', piece: '按件' }[mode] || mode;
+    const showPrice = mode === 'sqm' ? (+p.price_per_sqm || +p.price || 0) : mode === 'meter' ? (+p.price_per_meter || +p.price || 0) : (+p.price_per_piece || +p.price || 0);
+    const unit = mode === 'sqm' ? '/㎡' : mode === 'meter' ? '/米' : '/件';
+    return `<div style="padding:12px 0;border-bottom:1px solid #eee;">
       ${p.image_url ? `<img src="${p.image_url}" style="width:100%;border-radius:8px;margin-bottom:8px;" onerror="this.style.display='none'">` : ''}
-      <div style="display:flex;justify-content:space-between;"><b>${p.name || ''}</b><span class="price" style="font-size:18px;">¥${(+p.price || 0).toFixed(2)}</span></div>
-      <small style="color:#666;">${p.spec || ''}</small><br>
+      <div style="display:flex;justify-content:space-between;"><b>${p.name || ''}</b><span class="price" style="font-size:18px;">¥${showPrice.toFixed(2)}${unit}</span></div>
+      <small style="color:#666;">${p.category ? p.category + ' · ' : ''}${modeName}${p.spec ? ' · ' + p.spec : ''}${p.margin ? ' · 利润率 ' + p.margin + '%' : ''}</small><br>
+      <small style="color:#666;">${p.description || ''}${(p.tags && p.tags.length) ? ' · ' + p.tags.join('、') : ''}</small><br>
+      <small style="color:#999;">按平米 ¥${(+p.price_per_sqm || 0).toFixed(0)} · 按米 ¥${(+p.price_per_meter || 0).toFixed(0)} · 按件 ¥${(+p.price_per_piece || 0).toFixed(0)}</small><br>
       <button class="btn-sm" style="background:#ea4335;color:white;margin-top:6px;" onclick="delProduct(${p.id})">删除</button>
-    </div>`).join('') || '<div style="text-align:center;color:#999;padding:20px;">暂无产品</div>';
+    </div>`;
+  }).join('') || '<div style="text-align:center;color:#999;padding:20px;">暂无产品</div>';
 }
 async function addProduct() {
   const name = (document.getElementById('newProdName').value || '').trim();
   if (!name) return alert('请填写产品名称');
+  const tags = (document.getElementById('newProdTags').value || '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
   const { error } = await sb.from('products').insert({
     name,
     spec: document.getElementById('newProdSpec').value.trim(),
+    category: document.getElementById('newProdCat').value.trim() || null,
+    price_per_sqm: +document.getElementById('newProdSqm').value || null,
+    price_per_meter: +document.getElementById('newProdMeter').value || null,
+    price_per_piece: +document.getElementById('newProdPiece').value || null,
+    default_pricing_mode: document.getElementById('newProdMode').value,
+    margin: +document.getElementById('newProdMargin').value || null,
+    description: document.getElementById('newProdDesc').value.trim() || null,
+    tags,
     price: +document.getElementById('newProdPrice').value || 0,
     image_url: document.getElementById('newProdImg').value.trim() || null
   });
   if (error) return alert(error.message);
-  document.getElementById('newProdName').value = '';
-  document.getElementById('newProdSpec').value = '';
-  document.getElementById('newProdPrice').value = '';
-  document.getElementById('newProdImg').value = '';
+  ['newProdName','newProdSpec','newProdCat','newProdSqm','newProdMeter','newProdPiece','newProdMargin','newProdTags','newProdPrice','newProdDesc','newProdImg'].forEach(id => document.getElementById(id).value = '');
   loadProducts();
 }
 async function delProduct(id) {
@@ -534,6 +745,8 @@ function renderInventory() {
   if (!inventoryTableOk) { box.innerHTML = '<div style="text-align:center;color:#999;padding:20px;">库存表还没建好，建好表后重新打开就能用</div>'; return; }
   box.innerHTML = inventory.map(m => `<div style="padding:12px 0;border-bottom:1px solid #eee;">
       <div style="display:flex;justify-content:space-between;align-items:center;"><b>${m.material || ''}</b><span>库存 <b>${+m.stock || 0}</b> ${m.unit || ''}</span></div>
+      <small style="color:#666;">${m.code ? '编码 ' + m.code + ' · ' : ''}${m.surface_finish ? m.surface_finish + ' · ' : ''}${m.stock_length_m ? '库存长 ' + m.stock_length_m + '米 · ' : ''}${m.weight_kg_per_m ? '米重 ' + m.weight_kg_per_m + 'kg · ' : ''}${m.board_width_mm ? '板宽 ' + m.board_width_mm + 'mm · ' : ''}${m.price ? '单价 ¥' + (+m.price).toFixed(2) : ''}${m.participates_in_cutting ? ' · 参与切割' : ''}</small><br>
+      <small style="color:#999;">${m.package_unit ? '包装：' + m.package_unit + (m.package_quantity ? ' × ' + m.package_quantity : '') + ' · ' : ''}${m.stock_unit ? '库存单位 ' + m.stock_unit + ' · ' : ''}${m.consume_unit ? '消耗单位 ' + m.consume_unit : ''}</small>
       <div style="margin-top:6px;">
         <button class="btn-sm" onclick="changeStock(${m.id}, 1)">+1</button>
         <button class="btn-sm" onclick="changeStock(${m.id}, -1)">-1</button>
@@ -547,12 +760,22 @@ async function addInventory() {
   const { error } = await sb.from('inventory').insert({
     material,
     stock: +document.getElementById('newInvStock').value || 0,
-    unit: document.getElementById('newInvUnit').value.trim()
+    unit: document.getElementById('newInvUnit').value.trim(),
+    code: document.getElementById('newInvCode').value.trim() || null,
+    surface_finish: document.getElementById('newInvFinish').value.trim() || null,
+    stock_length_m: +document.getElementById('newInvLen').value || null,
+    weight_kg_per_m: +document.getElementById('newInvWeight').value || null,
+    package_unit: document.getElementById('newInvPackUnit').value.trim() || null,
+    package_quantity: +document.getElementById('newInvPackQty').value || null,
+    board_width_mm: +document.getElementById('newInvWidth').value || null,
+    stock_unit: document.getElementById('newInvStockUnit').value.trim() || null,
+    consume_unit: document.getElementById('newInvConsumeUnit').value.trim() || null,
+    participates_in_cutting: document.getElementById('newInvCut').checked,
+    price: +document.getElementById('newInvPrice').value || null
   });
   if (error) return alert(error.message);
-  document.getElementById('newInvMaterial').value = '';
-  document.getElementById('newInvStock').value = '';
-  document.getElementById('newInvUnit').value = '';
+  ['newInvMaterial','newInvCode','newInvStock','newInvUnit','newInvLen','newInvWeight','newInvFinish','newInvWidth','newInvPackUnit','newInvPackQty','newInvStockUnit','newInvConsumeUnit','newInvPrice'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('newInvCut').checked = false;
   loadInventory();
 }
 async function changeStock(id, delta) {
@@ -568,42 +791,945 @@ async function delInventory(id) {
   await sb.from('inventory').delete().eq('id', id);
   loadInventory();
 }
-// ---- 经营报表：用现有 orders 表算，只读 ----
+// ---- 经营报表：订单按时间范围 + 支出统计 + 按业务员汇总 ----
 function renderReport() {
   const box = document.getElementById('reportBox');
   if (!box) return;
-  const totalCount = orders.length;
-  const totalAmount = orders.reduce((s,o)=>s + (+o.total_amount||0), 0);
-  const totalPaid = orders.reduce((s,o)=>s + (+o.paid||0), 0);
-  const now = new Date();
-  const monthList = orders.filter(o => { const d = new Date(o.created_at); return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth(); });
-  const monthCount = monthList.length;
-  const monthAmount = monthList.reduce((s,o)=>s + (+o.total_amount||0), 0);
+  const start = document.getElementById('repStart').value;
+  const end = document.getElementById('repEnd').value;
+  const inRange = o => {
+    const d = (o.created_at || '').slice(0, 10);
+    if (start && d < start) return false;
+    if (end && d > end) return false;
+    return true;
+  };
+  const list = orders.filter(inRange);
+  const totalCount = list.length;
+  const totalAmount = list.reduce((s,o)=>s + (+o.total_amount||0), 0);
+  const totalPaid = list.reduce((s,o)=>s + (+o.paid||0), 0);
+  const expList = expenses.filter(e => {
+    const d = (e.date || '').slice(0, 10);
+    if (start && d < start) return false;
+    if (end && d > end) return false;
+    return true;
+  });
+  const expTotal = expList.reduce((s,e)=>s + (+e.amount||0), 0);
+  const bySales = {};
+  list.forEach(o => {
+    const name = o.salesperson_name || '未填业务员';
+    if (!bySales[name]) bySales[name] = { count: 0, amount: 0 };
+    bySales[name].count++;
+    bySales[name].amount += (+o.total_amount || 0);
+  });
+  const salesRows = Object.entries(bySales).map(([n,v]) =>
+    `<div style="padding:8px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;"><span>${n} × ${v.count}</span><span>${money(v.amount)}</span></div>`
+  ).join('') || '<p style="color:#999;">暂无数据</p>';
   const byType = {};
-  orders.forEach(o => (o.items || []).forEach(it => {
-    const t = it.type || '其他';
+  list.forEach(o => (o.items || []).forEach(it => {
+    const t = it.type || it.name || '其他';
     if (!byType[t]) byType[t] = { qty: 0, amount: 0 };
-    byType[t].qty += (+it.qty || 0);
+    byType[t].qty += (+it.qty || +it.quantity || 0);
     byType[t].amount += (+it.amount || 0);
   }));
   const typeRows = Object.entries(byType).map(([t,v]) =>
-    `<div style="padding:8px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;"><span>${t} × ${v.qty}</span><span>¥${v.amount.toFixed(0)}</span></div>`
+    `<div style="padding:8px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;"><span>${t} × ${v.qty}</span><span>${money(v.amount)}</span></div>`
   ).join('') || '<p style="color:#999;">暂无数据</p>';
-  box.innerHTML = `<h3>经营报表</h3>
+  box.innerHTML = `<h3>经营报表${start || end ? '（' + (start || '…') + ' 至 ' + (end || '…') + '）' : ''}</h3>
     <p style="margin:8px 0;">订单总数：<b>${totalCount}</b></p>
-    <p style="margin:8px 0;">总金额：<b>¥${totalAmount.toFixed(0)}</b></p>
-    <p style="margin:8px 0;">已收总额：<b>¥${totalPaid.toFixed(0)}</b></p>
-    <p style="margin:8px 0;">未收总额：<b style="color:#d93025;">¥${(totalAmount-totalPaid).toFixed(0)}</b></p>
-    <p style="margin:8px 0;">本月订单：<b>${monthCount}</b> 笔</p>
-    <p style="margin:8px 0;">本月金额：<b>¥${monthAmount.toFixed(0)}</b></p>
+    <p style="margin:8px 0;">订单总金额：<b>${money(totalAmount)}</b></p>
+    <p style="margin:8px 0;">已收总额：<b>${money(totalPaid)}</b></p>
+    <p style="margin:8px 0;">未收总额：<b style="color:#d93025;">${money(totalAmount-totalPaid)}</b></p>
+    <p style="margin:8px 0;">支出总额：<b>${money(expTotal)}</b></p>
+    <p style="margin:8px 0;">毛利（总金额 - 支出）：<b>${money(totalAmount-expTotal)}</b></p>
+    <h4 style="margin:12px 0 4px;">按业务员汇总</h4>
+    ${salesRows}
     <h4 style="margin:12px 0 4px;">按风口类型汇总</h4>
     ${typeRows}`;
+  renderExpenses();
+}
+// ---- 客户统计（按订单与交易记录现算） ----
+function custStats(c) {
+  const custOrders = orders.filter(o => o.customer === c.name);
+  const total_orders = custOrders.length;
+  const total_spent = custOrders.reduce((s,o)=>s + (+o.total_amount||0), 0);
+  const pays = c.payments || [];
+  let topup = 0, orderPay = 0, orderPayUsed = 0, refund = 0;
+  pays.forEach(p => {
+    if (p.type === 'TOPUP') topup += (+p.amount||0) + (+p.bonus||0);
+    if (p.type === 'ORDER_PAYMENT') { orderPay += (+p.amount||0); orderPayUsed += (+p.balanceUsed||0); }
+    if (p.type === 'REFUND') refund += (+p.amount||0);
+  });
+  const total_paid = orderPay - refund;
+  const balance = topup - orderPayUsed;
+  const unpaidOrders = custOrders.reduce((s,o)=>s + Math.max(0, (+o.total_amount||0) - (+o.paid||0)), 0);
+  const unpaid_amount = Math.max(0, unpaidOrders - balance);
+  return { total_orders, total_spent, total_paid, balance, unpaid_amount };
+}
+function openCustDetail(id) {
+  detailCustId = id;
+  renderCustDetail();
+  custModal.style.display = 'block';
+}
+function renderCustDetail() {
+  const c = customers.find(x => x.id === detailCustId);
+  if (!c) return;
+  const st = custStats(c);
+  const pays = c.payments || [];
+  const sp = c.special_prices || [];
+  const typeName = { TOPUP: '充值', ORDER_PAYMENT: '收款', REFUND: '退款', WRITEOFF: '核销' };
+  custModalContent.innerHTML = `
+    <h3>${c.name || ''}</h3>
+    <p class="muted">${c.phone || ''}${c.wechat ? ' · 微信：' + c.wechat : ''} · ${c.address || ''}</p>
+    <div class="stat-grid" style="margin:12px 0;">
+      <div class="stat-box"><span>订单</span><br><b>${st.total_orders} 笔</b></div>
+      <div class="stat-box"><span>累计消费</span><br><b>${money(st.total_spent)}</b></div>
+      <div class="stat-box"><span>储值余额</span><br><b>${money(st.balance)}</b></div>
+      <div class="stat-box"><span>欠款</span><br><b style="color:#d93025;">${money(st.unpaid_amount)}</b></div>
+    </div>
+    <h4>专属价</h4>
+    ${(sp.map((s,i) => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee;"><span>${s.product}：${money(s.price)}</span><button class="btn-sm" style="background:#ea4335;color:white;" onclick="delSpecialPrice(${i})">删除</button></div>`).join('') || '<p class="muted">暂无专属价</p>')}
+    <div class="row2" style="margin-top:8px;">
+      <input id="spProduct" placeholder="产品名">
+      <input id="spPrice" type="number" placeholder="专属价">
+    </div>
+    <button class="btn btn-outline" style="margin:8px 0 12px;" onclick="addSpecialPrice()">添加专属价</button>
+    <h4>交易记录</h4>
+    ${(pays.map(p => `<div style="padding:8px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;"><span>${typeName[p.type] || p.type} · ${p.date || ''} ${p.note ? '· ' + p.note : ''}</span><span><b>${money(p.amount)}</b>${p.bonus ? '（赠 ' + money(p.bonus) + '）' : ''} <button class="btn-sm" style="background:#ea4335;color:white;" onclick="delTransaction(${p.id})">删除</button></span></div>`).join('') || '<p class="muted">暂无交易记录</p>')}
+    <div style="margin-top:12px;">
+      <select id="txType">
+        <option value="TOPUP">充值</option>
+        <option value="ORDER_PAYMENT">收款（结算订单）</option>
+        <option value="REFUND">退款</option>
+        <option value="WRITEOFF">核销</option>
+      </select>
+      <input id="txAmount" type="number" placeholder="金额">
+      <div class="row2">
+        <input id="txBonus" type="number" placeholder="赠送金额（充值用）">
+        <input id="txUsed" type="number" placeholder="余额抵扣（收款用）">
+      </div>
+      <input id="txDiscount" type="number" placeholder="折扣（收款用）">
+      <input id="txNote" placeholder="备注">
+      <button class="btn" onclick="addTransaction()">记一笔</button>
+      <p class="muted" style="margin-top:8px;">收款/核销会自动结掉该客户最早一笔未结订单。</p>
+    </div>
+    <button class="btn btn-outline" style="margin-top:12px;" onclick="custModal.style.display='none'">关闭</button>`;
+}
+async function saveCustPayments(c) {
+  const { error } = await sb.from('customers').update({ payments: c.payments || [], special_prices: c.special_prices || [], updated_at: new Date().toISOString() }).eq('id', c.id);
+  if (error) alert(error.message);
+  return !error;
+}
+async function addSpecialPrice() {
+  const c = customers.find(x => x.id === detailCustId);
+  if (!c) return;
+  const product = document.getElementById('spProduct').value.trim();
+  const price = +document.getElementById('spPrice').value || 0;
+  if (!product) return alert('请填写产品名');
+  c.special_prices = c.special_prices || [];
+  c.special_prices.push({ product, price });
+  if (await saveCustPayments(c)) renderCustDetail();
+}
+async function delSpecialPrice(i) {
+  const c = customers.find(x => x.id === detailCustId);
+  if (!c) return;
+  (c.special_prices || []).splice(i, 1);
+  if (await saveCustPayments(c)) renderCustDetail();
+}
+async function addTransaction() {
+  const c = customers.find(x => x.id === detailCustId);
+  if (!c) return;
+  const type = document.getElementById('txType').value;
+  const amount = +document.getElementById('txAmount').value || 0;
+  if (amount <= 0) return alert('请填写金额');
+  const tx = { id: Date.now(), type, amount, bonus: +document.getElementById('txBonus').value || 0, balanceUsed: +document.getElementById('txUsed').value || 0, discount: +document.getElementById('txDiscount').value || 0, note: document.getElementById('txNote').value.trim(), date: new Date().toISOString().slice(0, 10) };
+  if (type === 'ORDER_PAYMENT' || type === 'WRITEOFF') {
+    const target = orders.filter(o => o.customer === c.name && ((+o.total_amount || 0) - (+o.paid || 0)) > 0.01).sort((a,b) => new Date(a.created_at) - new Date(b.created_at))[0];
+    if (target) {
+      tx.order_id = target.id;
+      const newPaid = (+target.paid || 0) + amount;
+      await sb.from('orders').update({ paid: newPaid, is_paid: newPaid >= (+target.total_amount || 0) }).eq('id', target.id);
+    }
+  }
+  c.payments = c.payments || [];
+  c.payments.push(tx);
+  if (await saveCustPayments(c)) { await loadOrders(); await loadCustomers(); renderCustDetail(); }
+}
+async function delTransaction(txId) {
+  const c = customers.find(x => x.id === detailCustId);
+  if (!c) return;
+  const tx = (c.payments || []).find(p => p.id === txId);
+  if (!tx) return;
+  if (!confirm('确定删除这笔交易？')) return;
+  if (tx.order_id && (tx.type === 'ORDER_PAYMENT' || tx.type === 'WRITEOFF')) {
+    const o = orders.find(x => x.id === tx.order_id);
+    if (o) {
+      const newPaid = Math.max(0, (+o.paid || 0) - (+tx.amount || 0));
+      await sb.from('orders').update({ paid: newPaid, is_paid: newPaid >= (+o.total_amount || 0) }).eq('id', o.id);
+    }
+  }
+  c.payments = (c.payments || []).filter(p => p.id !== txId);
+  if (await saveCustPayments(c)) { await loadOrders(); await loadCustomers(); renderCustDetail(); }
+}
+// ---- 明细行（报价与改订单共用）：名称/类别/长/宽/数量/单价/带过滤网 ----
+// 派工字段（照桌面订单明细同名字段）：测量 measurement / 制作 production /
+// 安装 assigned+installationRule / 售后 afterSales，每种存人员、规则、费用。
+// 只有改订单时传 withDispatch=true 才显示派工行；报价单不派工。
+const DISPATCH_TYPES = [
+  { key: 'measurement', label: '测量', user: 'measurementUserId', rule: 'measurementRuleId', fee: 'measurementFee', wt: 'MEASUREMENT' },
+  { key: 'production', label: '制作', user: 'productionUserId', rule: 'productionRuleId', fee: 'productionFee', wt: 'PRODUCTION' },
+  { key: 'installation', label: '安装', user: 'assignedUserId', rule: 'installationRuleId', fee: 'installationFee', wt: 'INSTALLATION' },
+  { key: 'afterSales', label: '售后', user: 'afterSalesUserId', rule: 'afterSalesRuleId', fee: 'afterSalesFee', wt: 'AFTER_SALES' }
+];
+const RULE_TYPE_NAME = { FIXED: '固定价/件', PER_COUNT: '按个数', PER_METER: '按米', PER_SQM: '按平米' };
+function empDispatchOptions(selected) {
+  return employees.filter(e => e.desktop_id).map(e => `<option value="${e.desktop_id}" ${e.desktop_id === selected ? 'selected' : ''}>${e.display_name || e.username || ''}</option>`).join('');
+}
+function empRulesFor(desktopUserId, workType) {
+  const e = employees.find(x => x.desktop_id === desktopUserId);
+  if (!e || !e.salary_config) return [];
+  const cfg = e.salary_config;
+  const rules = [...((cfg.regular || {}).installationRules || []), ...((cfg.probation || {}).installationRules || [])];
+  return rules.filter(r => r.workType === workType);
+}
+function dispatchFeeFor(rule, l, w, qty) {
+  const up = +rule.unitPrice || 0;
+  let fee = 0;
+  if (rule.type === 'FIXED' || rule.type === 'PER_COUNT') fee = qty * up;
+  else if (rule.type === 'PER_METER') fee = (l / 1000) * qty * up;
+  else if (rule.type === 'PER_SQM') fee = (l * w / 1000000) * qty * up;
+  return Math.round(fee * 100) / 100;
+}
+function dispatchRowHTML(d, t) {
+  const uid = d[t.user] || '', rid = d[t.rule] || '', fee = d[t.fee] || '';
+  const rules = uid ? empRulesFor(uid, t.wt) : [];
+  return `<div class="grid3" style="margin-top:6px;">
+    <span style="font-size:14px;line-height:42px;">${t.label}</span>
+    <select class="qi-${t.key}-user" onchange="onDispatchPerson(this,'${t.key}')"><option value="">不派工</option>${empDispatchOptions(uid)}</select>
+    <select class="qi-${t.key}-rule" onchange="onDispatchRule(this,'${t.key}')"><option value="">选规则</option>${rules.map(r => `<option value="${r.id}" ${r.id === rid ? 'selected' : ''}>${r.name}（${RULE_TYPE_NAME[r.type] || r.type} ¥${r.unitPrice}）</option>`).join('')}</select>
+  </div>
+  <div style="margin-top:6px;"><input class="qi-${t.key}-fee" type="number" placeholder="${t.label}费用（选人选规则后自动算）" value="${fee}"></div>`;
+}
+function onDispatchPerson(sel, key) {
+  const t = DISPATCH_TYPES.find(x => x.key === key);
+  const row = sel.closest('.q-item');
+  const ruleSel = row.querySelector('.qi-' + key + '-rule');
+  const feeInput = row.querySelector('.qi-' + key + '-fee');
+  const rules = empRulesFor(sel.value, t.wt);
+  ruleSel.innerHTML = '<option value="">选规则</option>' + rules.map(r => `<option value="${r.id}">${r.name}（${RULE_TYPE_NAME[r.type] || r.type} ¥${r.unitPrice}）</option>`).join('');
+  feeInput.value = '';
+  if (rules.length === 1) { ruleSel.value = rules[0].id; onDispatchRule(ruleSel, key); }
+}
+function onDispatchRule(sel, key) {
+  const t = DISPATCH_TYPES.find(x => x.key === key);
+  const row = sel.closest('.q-item');
+  const userSel = row.querySelector('.qi-' + key + '-user');
+  const feeInput = row.querySelector('.qi-' + key + '-fee');
+  const rule = empRulesFor(userSel.value, t.wt).find(r => r.id === sel.value);
+  if (!rule) { feeInput.value = ''; return; }
+  const l = +row.querySelector('.qi-l').value || 0, w = +row.querySelector('.qi-w').value || 0, qty = +row.querySelector('.qi-qty').value || 0;
+  feeInput.value = dispatchFeeFor(rule, l, w, qty);
+}
+function itemRowHTML(d, fn, withDispatch) {
+  d = d || {};
+  return `<div class="q-item item-card">
+    <div class="grid3">
+      <input class="qi-name" placeholder="名称" value="${d.name || d.type || ''}" oninput="${fn}">
+      <input class="qi-cat" placeholder="类别" value="${d.category || ''}">
+      <input class="qi-rate" type="number" placeholder="单价" value="${d.rate || d.price || ''}" oninput="${fn}">
+    </div>
+    <div class="grid3" style="margin-top:8px;">
+      <input class="qi-l" type="number" placeholder="长(mm)" value="${d.l || d.length || ''}" oninput="${fn}">
+      <input class="qi-w" type="number" placeholder="宽(mm)" value="${d.w || d.width || ''}" oninput="${fn}">
+      <input class="qi-qty" type="number" placeholder="数量" value="${d.qty || d.quantity || 1}" oninput="${fn}">
+    </div>
+    <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;">
+      <label style="font-size:14px;"><input type="checkbox" class="qi-filter" ${d.hasFilter ? 'checked' : ''} style="width:auto;margin:0;"> 带过滤网</label>
+      <button class="btn-sm" style="background:#ea4335;color:white;" onclick="this.closest('.q-item').remove();${fn}">删除</button>
+    </div>
+    ${withDispatch ? `<div style="margin-top:8px;border-top:1px dashed #ddd;padding-top:8px;"><div style="font-size:13px;color:#666;margin-bottom:4px;">派工（选人选规则后自动算费用）</div>${DISPATCH_TYPES.map(t => dispatchRowHTML(d, t)).join('')}</div>` : ''}
+  </div>`;
+}
+function collectItems(box) {
+  const items = [];
+  box.querySelectorAll('.q-item').forEach(c => {
+    const name = c.querySelector('.qi-name').value.trim();
+    const l = +c.querySelector('.qi-l').value || 0, w = +c.querySelector('.qi-w').value || 0;
+    const qty = +c.querySelector('.qi-qty').value || 0, rate = +c.querySelector('.qi-rate').value || 0;
+    if (!name || qty <= 0) return;
+    const area = (l/1000)*(w/1000)*qty;
+    const it = { type: name, name, category: c.querySelector('.qi-cat').value.trim(), l, w, length: l, width: w, qty, quantity: qty, rate, price: rate, area, amount: area*rate, hasFilter: c.querySelector('.qi-filter').checked };
+    // 派工：只在有派工行的表单里读；选了人才存，没选的不存（桥会保留桌面原来的派工）
+    for (const t of DISPATCH_TYPES) {
+      const u = c.querySelector('.qi-' + t.key + '-user');
+      if (!u) continue;
+      if (u.value) {
+        it[t.user] = u.value;
+        it[t.rule] = c.querySelector('.qi-' + t.key + '-rule').value || null;
+        it[t.fee] = +c.querySelector('.qi-' + t.key + '-fee').value || 0;
+      }
+    }
+    items.push(it);
+  });
+  return items;
+}
+function parseExtraFees(text) {
+  return (text || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    const i = l.lastIndexOf('=');
+    if (i < 0) return { name: l, amount: 0 };
+    return { name: l.slice(0, i).trim(), amount: +l.slice(i+1) || 0 };
+  });
+}
+// ---- 概览 ----
+function renderOverview() {
+  const box = document.getElementById('overviewBox');
+  if (!box) return;
+  const totalAmount = orders.reduce((s,o)=>s + (+o.total_amount||0), 0);
+  const totalPaid = orders.reduce((s,o)=>s + (+o.paid||0), 0);
+  const expTotal = expenses.reduce((s,e)=>s + (+e.amount||0), 0);
+  const now = new Date();
+  const monthList = orders.filter(o => { const d = new Date(o.created_at); return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth(); });
+  const monthAmount = monthList.reduce((s,o)=>s + (+o.total_amount||0), 0);
+  box.innerHTML = `<h3>概览</h3>
+    <div class="stat-grid" style="margin-top:12px;">
+      <div class="stat-box"><span>订单总额</span><br><b>${money(totalAmount)}</b></div>
+      <div class="stat-box"><span>订单笔数</span><br><b>${orders.length}</b></div>
+      <div class="stat-box"><span>未收金额</span><br><b style="color:#d93025;">${money(totalAmount-totalPaid)}</b></div>
+      <div class="stat-box"><span>支出总额</span><br><b>${money(expTotal)}</b></div>
+      <div class="stat-box"><span>本月订单</span><br><b>${monthList.length} 笔</b></div>
+      <div class="stat-box"><span>本月金额</span><br><b>${money(monthAmount)}</b></div>
+    </div>
+    <p class="muted" style="margin-top:12px;">客户 ${customers.length} 个 · 产品 ${products.length} 个 · 材料 ${inventory.length} 种</p>`;
+}
+// ---- 订单管理：全字段改单 + 6 态切换 + 筛选 ----
+function renderOrdersMgmt() {
+  const box = document.getElementById('ordersMgmtList');
+  if (!box) return;
+  const kw = (document.getElementById('mgmtSearch').value || '').trim();
+  const st = document.getElementById('mgmtStatus').value;
+  const list = orders.filter(o => (!st || (o.status || 'PENDING') === st) && (!kw || (o.customer || '').includes(kw) || (o.phone || '').includes(kw)));
+  box.innerHTML = list.map(o => {
+    const remain = (+o.total_amount || 0) - (+o.paid || 0);
+    return `<div style="padding:12px 0;border-bottom:1px solid #eee;">
+      <div style="display:flex;justify-content:space-between;"><b>${o.customer}</b><span>${money(o.total_amount)}</span></div>
+      <small style="color:#666;">${ORDER_STATUS[o.status || 'PENDING'] || o.status || '待确认'} · ${new Date(o.created_at).toLocaleDateString('zh-CN')} · 待收 ${money(Math.max(0, remain))}</small><br>
+      <button class="btn-sm" style="margin-top:6px;" onclick="openOrderEdit(${o.id})">改订单</button>
+      <button class="btn-sm" style="margin-top:6px;" onclick="openPay(${o.id})">登记收款</button>
+      <button class="btn-sm" style="background:#ea4335;color:white;margin-top:6px;" onclick="delOrder(${o.id})">删除</button>
+    </div>`;
+  }).join('') || '<div style="text-align:center;color:#999;padding:20px;">暂无订单</div>';
+}
+function openOrderEdit(id) {
+  const o = orders.find(x => x.id === id);
+  if (!o) return;
+  editOrderId = id;
+  const items = (o.items || []).map(d => itemRowHTML(d, 'calcOrderEditTotal()', true)).join('');
+  const extraText = (o.extra_fees || []).map(f => (f.name || '') + '=' + (f.amount || 0)).join('\n');
+  orderModalContent.innerHTML = `
+    <h3>改订单：${o.customer}</h3>
+    <label class="muted">状态</label>
+    <select id="eoStatus">${Object.entries(ORDER_STATUS).map(([k,v]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+    <div class="row2">
+      <input id="eoShipDate" type="date" value="${o.planned_ship_date || ''}">
+      <select id="eoPriority"><option value="NORMAL" ${o.ship_priority !== 'URGENT' ? 'selected' : ''}>普通</option><option value="URGENT" ${o.ship_priority === 'URGENT' ? 'selected' : ''}>加急</option></select>
+    </div>
+    <div class="row2">
+      <input id="eoHoleCount" type="number" placeholder="打孔数" value="${o.hole_cutting_count || 0}">
+      <input id="eoHolePrice" type="number" placeholder="打孔单价" value="${o.hole_cutting_unit_price || 5}">
+    </div>
+    <input id="eoShipFee" type="number" placeholder="运费" value="${o.shipping_fee || 0}" oninput="calcOrderEditTotal()">
+    <textarea id="eoExtra" rows="2" placeholder="附加费，每行：名称=金额" oninput="calcOrderEditTotal()">${extraText}</textarea>
+    <div class="row2">
+      <input id="eoSalesName" placeholder="业务员" value="${o.salesperson_name || ''}">
+      <input id="eoSalesPhone" placeholder="业务员电话" value="${o.salesperson_phone || ''}">
+    </div>
+    <input id="eoNotes" placeholder="备注" value="${o.notes || ''}">
+    <label style="display:flex;align-items:center;gap:6px;font-size:14px;margin-bottom:8px;"><input type="checkbox" id="eoPaid" ${o.is_paid ? 'checked' : ''} style="width:auto;margin:0;"> 已结清</label>
+    <h4 style="margin:8px 0;">明细</h4>
+    <div id="eoItems">${items || itemRowHTML({}, 'calcOrderEditTotal()', true)}</div>
+    <button class="btn btn-outline" style="margin-bottom:12px;" onclick="document.getElementById('eoItems').insertAdjacentHTML('beforeend', itemRowHTML({}, 'calcOrderEditTotal()', true))">+ 添加明细</button>
+    <div class="total"><span>合计</span><span class="price" id="editOrderTotal">¥0.00</span></div>
+    <div class="btn-row">
+      <button class="btn btn-success" onclick="saveOrderEdit()">保存</button>
+      <button class="btn btn-outline" onclick="orderModal.style.display='none'">取消</button>
+    </div>`;
+  orderModal.style.display = 'block';
+  calcOrderEditTotal();
+}
+function calcOrderEditTotal() {
+  const box = document.getElementById('eoItems');
+  if (!box) return;
+  const items = collectItems(box);
+  const ship = +document.getElementById('eoShipFee').value || 0;
+  const hole = (+document.getElementById('eoHoleCount').value || 0) * (+document.getElementById('eoHolePrice').value || 0);
+  const extra = parseExtraFees(document.getElementById('eoExtra').value);
+  const total = items.reduce((s,i)=>s+i.amount,0) + ship + hole + extra.reduce((s,f)=>s+f.amount,0);
+  document.getElementById('editOrderTotal').textContent = '¥' + total.toFixed(2);
+}
+async function saveOrderEdit() {
+  const o = orders.find(x => x.id === editOrderId);
+  if (!o) return;
+  const items = collectItems(document.getElementById('eoItems'));
+  if (!items.length) return alert('请添加明细');
+  const ship = +document.getElementById('eoShipFee').value || 0;
+  const holeCount = +document.getElementById('eoHoleCount').value || 0;
+  const holePrice = +document.getElementById('eoHolePrice').value || 0;
+  const extra = parseExtraFees(document.getElementById('eoExtra').value);
+  const total = items.reduce((s,i)=>s+i.amount,0) + ship + holeCount*holePrice + extra.reduce((s,f)=>s+f.amount,0);
+  const { error } = await sb.from('orders').update({
+    status: document.getElementById('eoStatus').value,
+    planned_ship_date: document.getElementById('eoShipDate').value || null,
+    ship_priority: document.getElementById('eoPriority').value,
+    hole_cutting_count: holeCount,
+    hole_cutting_unit_price: holePrice,
+    shipping_fee: ship,
+    extra_fees: extra,
+    notes: document.getElementById('eoNotes').value.trim(),
+    salesperson_name: document.getElementById('eoSalesName').value.trim(),
+    salesperson_phone: document.getElementById('eoSalesPhone').value.trim(),
+    is_paid: document.getElementById('eoPaid').checked,
+    items,
+    total_area: items.reduce((s,i)=>s+i.area,0),
+    total_amount: total,
+    version: (o.version || 1) + 1,
+    updated_at: new Date().toISOString()
+  }).eq('id', editOrderId);
+  if (error) return alert(error.message);
+  orderModal.style.display = 'none';
+  loadOrders();
+}
+// ---- 报价管理：quotes 表 ----
+async function loadQuotes() {
+  try {
+    const { data, error } = await sb.from('quotes').select('*').order('created_at', { ascending: false });
+    if (error) throw error;
+    quotes = data || [];
+    quotesTableOk = true;
+  } catch (e) { quotes = []; quotesTableOk = false; }
+  renderQuotes();
+}
+function fillQuoteCust() {
+  const sel = document.getElementById('quoteCust');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">散客</option>' + customers.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+  if (!document.getElementById('quoteItems').children.length) addQuoteItem();
+}
+function addQuoteItem(d) {
+  document.getElementById('quoteItems').insertAdjacentHTML('beforeend', itemRowHTML(d || {}, 'calcQuote()'));
+  calcQuote();
+}
+function calcQuote() {
+  const box = document.getElementById('quoteItems');
+  if (!box) return;
+  const items = collectItems(box);
+  document.getElementById('quoteTotal').textContent = '¥' + items.reduce((s,i)=>s+i.amount,0).toFixed(2);
+}
+async function saveQuote() {
+  const sel = document.getElementById('quoteCust');
+  const cid = sel.value ? +sel.value : null;
+  const cname = cid ? (customers.find(c => c.id === cid) || {}).name : '散客';
+  const items = collectItems(document.getElementById('quoteItems'));
+  if (!items.length) return alert('请添加明细');
+  const total = items.reduce((s,i)=>s+i.amount,0);
+  const { error } = await sb.from('quotes').insert({ customer_id: cid, customer_name: cname, items, total_amount: total, status: 'DRAFT' });
+  if (error) return alert(error.message);
+  document.getElementById('quoteItems').innerHTML = '';
+  addQuoteItem();
+  loadQuotes();
+}
+function renderQuotes() {
+  const box = document.getElementById('quoteList');
+  if (!box) return;
+  if (!quotesTableOk) { box.innerHTML = '<div style="text-align:center;color:#999;padding:20px;">报价表还没建好，执行迁移后重新打开就能用</div>'; return; }
+  box.innerHTML = quotes.map(q => `<div style="padding:12px 0;border-bottom:1px solid #eee;">
+      <div style="display:flex;justify-content:space-between;"><b>${q.customer_name || '散客'}</b><span>${money(q.total_amount)}</span></div>
+      <small style="color:#666;">${q.status === 'CONVERTED' ? '已转订单' : '草稿'} · ${new Date(q.created_at).toLocaleDateString('zh-CN')} · ${(q.items || []).length} 项</small><br>
+      ${q.status !== 'CONVERTED' ? `<button class="btn-sm btn-success" style="margin-top:6px;" onclick="convertQuote(${q.id})">转订单</button>` : ''}
+      <button class="btn-sm" style="background:#ea4335;color:white;margin-top:6px;" onclick="delQuote(${q.id})">删除</button>
+    </div>`).join('') || '<div style="text-align:center;color:#999;padding:20px;">暂无报价</div>';
+}
+async function convertQuote(id) {
+  const q = quotes.find(x => x.id === id);
+  if (!q) return;
+  if (!confirm('把这份报价转成订单？')) return;
+  const items = q.items || [];
+  const { data, error } = await sb.from('orders').insert({
+    user_id: user.id, customer: q.customer_name || '散客', phone: '', address: '',
+    items, total_area: items.reduce((s,i)=>s+(+i.area||0),0), total_amount: +q.total_amount || 0, paid: 0,
+    status: 'PENDING', is_paid: false, version: 1
+  }).select('id').single();
+  if (error) return alert(error.message);
+  await sb.from('quotes').update({ status: 'CONVERTED', converted_order_id: data.id, converted_at: new Date().toISOString() }).eq('id', id);
+  alert('已转成订单');
+  loadOrders(); loadQuotes();
+}
+async function delQuote(id) {
+  if (!confirm('确定删除这份报价？')) return;
+  await sb.from('quotes').delete().eq('id', id);
+  loadQuotes();
+}
+// ---- 支出：expenses 表 ----
+async function loadExpenses() {
+  try {
+    const { data, error } = await sb.from('expenses').select('*').order('date', { ascending: false });
+    if (error) throw error;
+    expenses = data || [];
+    expensesTableOk = true;
+  } catch (e) { expenses = []; expensesTableOk = false; }
+  renderExpenses(); renderOverview(); renderReport();
+}
+function renderExpenses() {
+  const box = document.getElementById('expenseList');
+  if (!box) return;
+  if (!expensesTableOk) { box.innerHTML = '<div style="text-align:center;color:#999;padding:20px;">支出表还没建好，执行迁移后重新打开就能用</div>'; return; }
+  box.innerHTML = expenses.map(e => `<div style="padding:10px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center;">
+      <span>${e.date || ''} · ${e.category || ''} ${e.description ? '· ' + e.description : ''}</span>
+      <span><b>${money(e.amount)}</b> <button class="btn-sm" style="background:#ea4335;color:white;" onclick="delExpense(${e.id})">删除</button></span>
+    </div>`).join('') || '<div style="text-align:center;color:#999;padding:20px;">暂无支出</div>';
+}
+async function addExpense() {
+  const amount = +document.getElementById('newExpAmount').value || 0;
+  if (amount <= 0) return alert('请填写金额');
+  const { error } = await sb.from('expenses').insert({
+    amount,
+    date: document.getElementById('newExpDate').value || new Date().toISOString().slice(0, 10),
+    category: document.getElementById('newExpCat').value.trim(),
+    description: document.getElementById('newExpDesc').value.trim()
+  });
+  if (error) return alert(error.message);
+  document.getElementById('newExpAmount').value = '';
+  document.getElementById('newExpDate').value = '';
+  document.getElementById('newExpCat').value = '';
+  document.getElementById('newExpDesc').value = '';
+  loadExpenses();
+}
+async function delExpense(id) {
+  if (!confirm('确定删除这笔支出？')) return;
+  await sb.from('expenses').delete().eq('id', id);
+  loadExpenses();
+}
+// ---- AI 获客：acquisition_items 表，只读 ----
+async function loadAcquisition() {
+  try {
+    const { data, error } = await sb.from('acquisition_items').select('*').order('publish_date', { ascending: false });
+    if (error) throw error;
+    acquisitionItems = data || [];
+    acqTableOk = true;
+  } catch (e) { acquisitionItems = []; acqTableOk = false; }
+  renderAcquisition();
+}
+function renderAcquisition() {
+  const box = document.getElementById('acqList');
+  if (!box) return;
+  if (!acqTableOk) { box.innerHTML = '<div style="text-align:center;color:#999;padding:20px;">获客表还没建好，执行迁移后重新打开就能用</div>'; return; }
+  if (!acquisitionItems.length) { box.innerHTML = '<div style="text-align:center;color:#999;padding:20px;">暂无，等电脑同步</div>'; return; }
+  box.innerHTML = acquisitionItems.map(a => `<div style="padding:12px 0;border-bottom:1px solid #eee;">
+      <b>${a.title || ''}</b><br>
+      <small style="color:#666;">${a.source || ''} · ${a.publish_date || ''}</small><br>
+      ${a.url ? `<a href="${a.url}" target="_blank" style="color:#1a73e8;">打开原文</a>` : ''}
+    </div>`).join('');
+}
+// ---- 员工管理：employees 表（共用） ----
+const EMP_ROLE_NAME = { admin: '厂长', finance: '财务', worker: '工人', superadmin: '平台' };
+async function loadEmployees() {
+  try {
+    const { data, error } = await sb.from('employees').select('*').order('created_at', { ascending: false });
+    if (error) throw error;
+    employees = data || [];
+    employeesTableOk = true;
+  } catch (e) { employees = []; employeesTableOk = false; }
+  renderEmployees();
+}
+function empStage(e) {
+  const cfg = e.salary_config || {};
+  if (!cfg || (!cfg.probation && !cfg.regular && !cfg.mode)) return '未设置工资';
+  if (cfg.hasProbation && cfg.probationEndDate) return Date.now() <= cfg.probationEndDate ? '试用期' : '已转正';
+  return '转正';
+}
+function renderEmployees() {
+  const box = document.getElementById('employeeList');
+  if (!box) return;
+  if (!employeesTableOk) { box.innerHTML = '<div style="text-align:center;color:#999;padding:20px;">员工表还没建好，执行迁移后重新打开就能用</div>'; return; }
+  const kw = (document.getElementById('empSearch').value || '').trim();
+  const list = employees.filter(e => !kw || (e.display_name || '').includes(kw) || (e.username || '').includes(kw) || (e.phone || '').includes(kw));
+  box.innerHTML = list.map(e => `<div style="padding:12px 0;border-bottom:1px solid #eee;">
+      <div style="display:flex;justify-content:space-between;"><b>${e.display_name || e.username || ''}</b><span>${EMP_ROLE_NAME[e.role] || e.role || ''}</span></div>
+      <small style="color:#666;">${e.username || ''}${e.phone ? ' · ' + e.phone : ''} · ${empStage(e)}${e.desktop_id ? '' : ' · 未同步到电脑'}</small><br>
+      <button class="btn-sm" style="margin-top:6px;" onclick="openSalaryConfig(${e.id})">工资配置</button>
+      <button class="btn-sm" style="background:#ea4335;color:white;margin-top:6px;" onclick="delEmployee(${e.id})">删除</button>
+    </div>`).join('') || '<div style="text-align:center;color:#999;padding:20px;">暂无员工</div>';
+}
+async function addEmployee() {
+  const name = (document.getElementById('newEmpName').value || '').trim();
+  const username = (document.getElementById('newEmpUsername').value || '').trim();
+  const pass = document.getElementById('newEmpInitPass').value || '';
+  if (!name) return alert('请填写姓名');
+  if (!username) return alert('请填写用户名');
+  if (pass.length < 6) return alert('初始密码至少6位');
+  const { error } = await sb.from('employees').insert({
+    username, display_name: name,
+    role: document.getElementById('newEmpRole').value,
+    phone: document.getElementById('newEmpPhone').value.trim(),
+    is_active: true, salary_config: {}, initial_password: pass
+  });
+  if (error) return alert(error.message);
+  ['newEmpName','newEmpUsername','newEmpPhone','newEmpInitPass'].forEach(id => document.getElementById(id).value = '');
+  loadEmployees();
+}
+async function delEmployee(id) {
+  if (!confirm('确定删除这个员工？（只删手机上的记录，电脑上的账号要去桌面删）')) return;
+  await sb.from('employees').delete().eq('id', id);
+  loadEmployees();
+}
+// ---- 工资配置编辑器（照桌面 users.salary_config 结构） ----
+function stageCfg(cfg, stage) {
+  const s = (cfg && cfg[stage]) || {};
+  return {
+    baseSalary: +s.baseSalary || 0, allowance: +s.allowance || 0, commissionRate: +s.commissionRate || 0,
+    deductions: Array.isArray(s.deductions) ? s.deductions : [],
+    installationRules: Array.isArray(s.installationRules) ? s.installationRules : []
+  };
+}
+function ruleRowHTML(r) {
+  r = r || {};
+  const wtName = { MEASUREMENT: '测量', PRODUCTION: '制作', INSTALLATION: '安装', AFTER_SALES: '售后' };
+  return `<div class="sc-rule" data-id="${r.id || ('rule_' + Date.now().toString(36) + Math.floor(Math.random() * 1000))}" style="background:#f8f9fa;padding:10px;border-radius:8px;margin-bottom:8px;">
+    <input class="sc-rule-name" placeholder="规则名，如：安装" value="${r.name || ''}">
+    <div class="row2">
+      <select class="sc-rule-wt">${['MEASUREMENT','PRODUCTION','INSTALLATION','AFTER_SALES'].map(w => `<option value="${w}" ${r.workType === w ? 'selected' : ''}>${wtName[w]}</option>`).join('')}</select>
+      <select class="sc-rule-type">${['FIXED','PER_COUNT','PER_METER','PER_SQM'].map(t => `<option value="${t}" ${r.type === t ? 'selected' : ''}>${RULE_TYPE_NAME[t]}</option>`).join('')}</select>
+    </div>
+    <div class="row2">
+      <input class="sc-rule-price" type="number" placeholder="单价（元）" value="${r.unitPrice ?? ''}">
+      <button class="btn-sm" style="background:#ea4335;color:white;" onclick="this.closest('.sc-rule').remove()">删除规则</button>
+    </div>
+  </div>`;
+}
+function stageBlockHTML(prefix, title, s) {
+  const dedText = (s.deductions || []).map(d => (d.name || '') + '=' + (d.amount || 0)).join('\n');
+  return `<h4 style="margin:12px 0 8px;">${title}</h4>
+    <div class="row2">
+      <input id="${prefix}Base" type="number" placeholder="底薪" value="${s.baseSalary || ''}">
+      <input id="${prefix}Allow" type="number" placeholder="补贴" value="${s.allowance || ''}">
+    </div>
+    <input id="${prefix}Comm" type="number" placeholder="销售提成比例%" value="${s.commissionRate || ''}">
+    <textarea id="${prefix}Deduct" rows="2" placeholder="扣款，每行：名称=金额">${dedText}</textarea>
+    <div style="font-weight:bold;font-size:14px;margin:8px 0;">计件规则</div>
+    <div id="${prefix}Rules">${(s.installationRules || []).map(ruleRowHTML).join('')}</div>
+    <button class="btn btn-outline" style="margin-bottom:8px;" onclick="document.getElementById('${prefix}Rules').insertAdjacentHTML('beforeend', ruleRowHTML())">+ 添加规则</button>`;
+}
+function openSalaryConfig(id) {
+  const e = employees.find(x => x.id === id);
+  if (!e) return;
+  editEmpId = id;
+  const cfg = e.salary_config || {};
+  const prob = stageCfg(cfg, 'probation'), reg = stageCfg(cfg, 'regular');
+  const endDate = cfg.probationEndDate ? new Date(cfg.probationEndDate).toISOString().slice(0, 10) : '';
+  empModalContent.innerHTML = `
+    <h3>工资配置：${e.display_name || e.username || ''}</h3>
+    <label style="display:flex;align-items:center;gap:6px;font-size:14px;margin:8px 0;"><input type="checkbox" id="scProbation" ${cfg.hasProbation ? 'checked' : ''} style="width:auto;margin:0;"> 有试用期</label>
+    <label class="muted">试用期结束日期</label>
+    <input id="scProbationEnd" type="date" value="${endDate}">
+    ${stageBlockHTML('scProb', '试用期', prob)}
+    ${stageBlockHTML('scReg', '转正', reg)}
+    <p class="muted">计件规则按工种分：测量 / 制作 / 安装 / 售后；单价按规则类型算（固定价和按个数是数量×单价，按米是长度×数量×单价，按平米是面积×数量×单价）。</p>
+    <div class="btn-row">
+      <button class="btn btn-success" onclick="saveSalaryConfig()">保存</button>
+      <button class="btn btn-outline" onclick="empModal.style.display='none'">取消</button>
+    </div>`;
+  empModal.style.display = 'block';
+}
+function collectStage(prefix) {
+  const rules = [];
+  document.querySelectorAll('#' + prefix + 'Rules .sc-rule').forEach(row => {
+    const name = row.querySelector('.sc-rule-name').value.trim();
+    const price = +row.querySelector('.sc-rule-price').value || 0;
+    if (!name) return;
+    rules.push({ id: row.dataset.id, name, workType: row.querySelector('.sc-rule-wt').value, type: row.querySelector('.sc-rule-type').value, unitPrice: price });
+  });
+  return {
+    baseSalary: +document.getElementById(prefix + 'Base').value || 0,
+    allowance: +document.getElementById(prefix + 'Allow').value || 0,
+    commissionRate: +document.getElementById(prefix + 'Comm').value || 0,
+    deductions: parseExtraFees(document.getElementById(prefix + 'Deduct').value),
+    installationRules: rules
+  };
+}
+async function saveSalaryConfig() {
+  const e = employees.find(x => x.id === editEmpId);
+  if (!e) return;
+  const endVal = document.getElementById('scProbationEnd').value;
+  const cfg = {
+    hasProbation: document.getElementById('scProbation').checked,
+    probationEndDate: endVal ? new Date(endVal + 'T00:00:00+08:00').getTime() : null,
+    probation: collectStage('scProb'),
+    regular: collectStage('scReg')
+  };
+  const { error } = await sb.from('employees').update({ salary_config: cfg, updated_at: new Date().toISOString() }).eq('id', editEmpId);
+  if (error) return alert(error.message);
+  empModal.style.display = 'none';
+  loadEmployees();
+}
+// ---- 工资管理：salary_records 表 ----
+function empNameById(id) {
+  const e = employees.find(x => x.id === id);
+  return e ? (e.display_name || e.username || '') : '';
+}
+function activeStageOf(cfg, month) {
+  if (!cfg) return null;
+  if (cfg.mode) return cfg;
+  if (cfg.hasProbation && cfg.probationEndDate) {
+    if (Date.parse(month + '-01T00:00:00+08:00') <= cfg.probationEndDate) return cfg.probation || cfg.regular;
+  }
+  return cfg.regular || cfg.probation;
+}
+async function loadSalaryRecords() {
+  const month = (document.getElementById('payMonth') && document.getElementById('payMonth').value) || new Date().toISOString().slice(0, 7);
+  try {
+    const { data, error } = await sb.from('salary_records').select('*').eq('month', month).order('created_at', { ascending: false });
+    if (error) throw error;
+    salaryRecords = data || [];
+    salaryTableOk = true;
+  } catch (e) { salaryRecords = []; salaryTableOk = false; }
+  renderSalaryRecords();
+}
+function renderSalaryRecords() {
+  const box = document.getElementById('salaryList');
+  if (!box) return;
+  if (!salaryTableOk) { box.innerHTML = '<div style="text-align:center;color:#999;padding:20px;">工资表还没建好，执行迁移后重新打开就能用</div>'; return; }
+  fillSalaryEmpSelect();
+  const wbName = { measurement: '测量', production: '制作', installation: '安装', afterSales: '售后' };
+  box.innerHTML = salaryRecords.map(r => {
+    const wb = (r.details && r.details.work_breakdown) || {};
+    const wbText = ['measurement','production','installation','afterSales'].map(k => {
+      const arr = wb[k] || [];
+      if (!arr.length) return '';
+      return wbName[k] + ' ¥' + arr.reduce((s, x) => s + (+x.amount || 0), 0).toFixed(0);
+    }).filter(Boolean).join(' · ');
+    return `<div style="padding:12px 0;border-bottom:1px solid #eee;">
+      <div style="display:flex;justify-content:space-between;"><b>${empNameById(r.employee_id) || '未知员工'}</b><span>${r.status === 'CONFIRMED' ? '<span class="badge badge-paid">已确认</span>' : '<span class="badge badge-unpaid">草稿</span>'}</span></div>
+      <small style="color:#666;">${r.month} · 底薪 ${money(r.base_salary)} · 提成 ${money(r.commission_amount)} · 补贴 ${money(r.allowance_amount)} · 扣款 ${money(r.deduction_amount)} · 计件 ${money(r.extra_amount)}</small><br>
+      ${wbText ? `<small style="color:#666;">${wbText}</small><br>` : ''}
+      <div style="display:flex;justify-content:space-between;"><span>实发</span><b class="price" style="font-size:18px;">${money(r.net_salary)}</b></div>
+      <button class="btn-sm" style="margin-top:6px;" onclick="openSalaryEdit(${r.id})">改</button>
+      <button class="btn-sm" style="background:#ea4335;color:white;margin-top:6px;" onclick="delSalaryRecord(${r.id})">删除</button>
+    </div>`;
+  }).join('') || '<div style="text-align:center;color:#999;padding:20px;">本月暂无工资记录</div>';
+}
+function fillSalaryEmpSelect() {
+  const sel = document.getElementById('newSalEmp');
+  if (!sel) return;
+  sel.innerHTML = employees.map(e => `<option value="${e.id}">${e.display_name || e.username || ''}</option>`).join('');
+}
+async function addSalaryRecord() {
+  const sel = document.getElementById('newSalEmp');
+  const empId = sel.value ? +sel.value : null;
+  if (!empId) return alert('请先添加员工');
+  const emp = employees.find(e => e.id === empId);
+  const month = document.getElementById('payMonth').value || new Date().toISOString().slice(0, 7);
+  const base = +document.getElementById('newSalBase').value || 0;
+  const comm = +document.getElementById('newSalComm').value || 0;
+  const allow = +document.getElementById('newSalAllow').value || 0;
+  const deduct = +document.getElementById('newSalDeduct').value || 0;
+  const extra = +document.getElementById('newSalExtra').value || 0;
+  const gross = Math.round((base + allow + comm + extra - deduct) * 100) / 100;
+  const { error } = await sb.from('salary_records').insert({
+    employee_id: empId, desktop_user_id: emp.desktop_id || null, month,
+    base_salary: base, commission_amount: comm, allowance_amount: allow,
+    deduction_amount: deduct, extra_amount: extra, gross_salary: gross, net_salary: gross,
+    status: document.getElementById('newSalStatus').value, details: {}
+  });
+  if (error) return alert(error.message);
+  ['newSalBase','newSalComm','newSalAllow','newSalDeduct','newSalExtra'].forEach(id => document.getElementById(id).value = '');
+  loadSalaryRecords();
+}
+function openSalaryEdit(id) {
+  const r = salaryRecords.find(x => x.id === id);
+  if (!r) return;
+  editSalId = id;
+  salModalContent.innerHTML = `
+    <h3>改工资：${empNameById(r.employee_id) || ''} · ${r.month}</h3>
+    <div class="row2">
+      <input id="seBase" type="number" placeholder="底薪" value="${r.base_salary || 0}">
+      <input id="seComm" type="number" placeholder="提成" value="${r.commission_amount || 0}">
+    </div>
+    <div class="row2">
+      <input id="seAllow" type="number" placeholder="补贴" value="${r.allowance_amount || 0}">
+      <input id="seDeduct" type="number" placeholder="扣款" value="${r.deduction_amount || 0}">
+    </div>
+    <input id="seExtra" type="number" placeholder="计件金额" value="${r.extra_amount || 0}">
+    <select id="seStatus"><option value="DRAFT" ${r.status !== 'CONFIRMED' ? 'selected' : ''}>草稿</option><option value="CONFIRMED" ${r.status === 'CONFIRMED' ? 'selected' : ''}>已确认</option></select>
+    <div class="btn-row">
+      <button class="btn btn-success" onclick="saveSalaryEdit()">保存</button>
+      <button class="btn btn-outline" onclick="salModal.style.display='none'">取消</button>
+    </div>`;
+  salModal.style.display = 'block';
+}
+async function saveSalaryEdit() {
+  const r = salaryRecords.find(x => x.id === editSalId);
+  if (!r) return;
+  const base = +document.getElementById('seBase').value || 0;
+  const comm = +document.getElementById('seComm').value || 0;
+  const allow = +document.getElementById('seAllow').value || 0;
+  const deduct = +document.getElementById('seDeduct').value || 0;
+  const extra = +document.getElementById('seExtra').value || 0;
+  const gross = Math.round((base + allow + comm + extra - deduct) * 100) / 100;
+  const { error } = await sb.from('salary_records').update({
+    base_salary: base, commission_amount: comm, allowance_amount: allow,
+    deduction_amount: deduct, extra_amount: extra, gross_salary: gross, net_salary: gross,
+    status: document.getElementById('seStatus').value, updated_at: new Date().toISOString()
+  }).eq('id', editSalId);
+  if (error) return alert(error.message);
+  salModal.style.display = 'none';
+  loadSalaryRecords();
+}
+async function delSalaryRecord(id) {
+  if (!confirm('确定删除这条工资记录？')) return;
+  await sb.from('salary_records').delete().eq('id', id);
+  loadSalaryRecords();
+}
+function calcPayrollFor(emp, month) {
+  const cfg = emp.salary_config || {};
+  const stage = activeStageOf(cfg, month);
+  if (!stage) return null;
+  const base = +stage.baseSalary || 0;
+  const allowance = +stage.allowance || 0;
+  const deduction = (stage.deductions || []).reduce((s, d) => s + (+d.amount || 0), 0);
+  const rate = Math.max(0, +stage.commissionRate || 0);
+  const empName = emp.display_name || emp.username || '';
+  const mOrders = orders.filter(o => {
+    if (o.status !== 'CONFIRMED' && o.status !== 'COMPLETED') return false;
+    const d = new Date(o.created_at);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') === month;
+  });
+  let commission = 0;
+  const commBreakdown = [];
+  const wb = { measurement: [], production: [], installation: [], afterSales: [] };
+  let extra = 0;
+  for (const o of mOrders) {
+    if (o.salesperson_name && (o.salesperson_name === empName || o.salesperson_name === emp.username)) {
+      const amt = Math.round((+o.total_amount || 0) * rate) / 100;
+      commission = Math.round((commission + amt) * 100) / 100;
+      commBreakdown.push({ orderId: o.id, customerName: o.customer || '', orderAmount: +o.total_amount || 0, rate, amount: amt });
+    }
+    for (const it of (o.items || [])) {
+      for (const t of DISPATCH_TYPES) {
+        const uid = it[t.user], rid = it[t.rule];
+        if (!uid || !rid || uid !== emp.desktop_id) continue;
+        const rule = empRulesFor(uid, t.wt).find(r => r.id === rid);
+        if (!rule) continue;
+        const l = +(it.length ?? it.l) || 0, w = +(it.width ?? it.w) || 0, qty = +(it.quantity ?? it.qty) || 0;
+        const fee = dispatchFeeFor(rule, l, w, qty);
+        let formula = '';
+        if (rule.type === 'FIXED' || rule.type === 'PER_COUNT') formula = `${qty}个 × ${rule.unitPrice}`;
+        else if (rule.type === 'PER_METER') formula = `${(l / 1000).toFixed(2)}米 × ${qty} × ${rule.unitPrice}`;
+        else if (rule.type === 'PER_SQM') formula = `${(l * w / 1000000).toFixed(2)}㎡ × ${qty} × ${rule.unitPrice}`;
+        extra = Math.round((extra + fee) * 100) / 100;
+        wb[t.key].push({ itemId: it.id || '', desc: `${t.label}-${rule.name}（${formula}）`, amount: fee });
+      }
+    }
+  }
+  const gross = Math.round((base + allowance + commission + extra - deduction) * 100) / 100;
+  const stageName = (cfg.hasProbation && cfg.probationEndDate && Date.parse(month + '-01T00:00:00+08:00') <= cfg.probationEndDate) ? 'probation' : 'regular';
+  return {
+    base, commission, allowance, deduction, extra, gross, net: gross,
+    details: { source: 'phone-auto', stage: stageName, work_breakdown: wb, sales_commission_breakdown: commBreakdown }
+  };
+}
+async function generatePayroll() {
+  const month = document.getElementById('payMonth').value || new Date().toISOString().slice(0, 7);
+  if (!employees.length) return alert('请先添加员工');
+  let done = 0, skipped = 0;
+  for (const emp of employees) {
+    const calc = calcPayrollFor(emp, month);
+    if (!calc) { skipped++; continue; }
+    const existing = salaryRecords.find(r => r.employee_id === emp.id && r.month === month);
+    if (existing && existing.status !== 'DRAFT') {
+      // 已确认的只更新计件和明细，底薪提成补贴扣款不动（照桌面）
+      const gross = Math.round((+existing.base_salary + +existing.allowance_amount + +existing.commission_amount + calc.extra - +existing.deduction_amount) * 100) / 100;
+      const { error } = await sb.from('salary_records').update({
+        extra_amount: calc.extra, gross_salary: gross, net_salary: gross,
+        details: calc.details, updated_at: new Date().toISOString()
+      }).eq('id', existing.id);
+      if (!error) done++;
+    } else if (existing) {
+      const { error } = await sb.from('salary_records').update({
+        base_salary: calc.base, commission_amount: calc.commission, allowance_amount: calc.allowance,
+        deduction_amount: calc.deduction, extra_amount: calc.extra,
+        gross_salary: calc.gross, net_salary: calc.net, details: calc.details,
+        updated_at: new Date().toISOString()
+      }).eq('id', existing.id);
+      if (!error) done++;
+    } else {
+      const { error } = await sb.from('salary_records').insert({
+        employee_id: emp.id, desktop_user_id: emp.desktop_id || null, month,
+        base_salary: calc.base, commission_amount: calc.commission, allowance_amount: calc.allowance,
+        deduction_amount: calc.deduction, extra_amount: calc.extra,
+        gross_salary: calc.gross, net_salary: calc.net, status: 'DRAFT', details: calc.details
+      });
+      if (!error) done++;
+    }
+  }
+  alert(`已生成 ${done} 人的工资${skipped ? '，' + skipped + ' 人没有工资配置，跳过了' : ''}`);
+  loadSalaryRecords();
+}
+// ---- AI 业务助手：密钥只存本机 localStorage，前端直调兼容接口 ----
+function loadAiSettings() {
+  const b = document.getElementById('aiBaseUrl'), m = document.getElementById('aiModel'), k = document.getElementById('aiKey');
+  if (!b) return;
+  b.value = localStorage.getItem('ai_base_url') || 'https://dashscope.aliyuncs.com/compatible-mode/v1';
+  m.value = localStorage.getItem('ai_model') || 'qwen-plus';
+  k.value = localStorage.getItem('ai_key') || '';
+}
+function saveAiSettings() {
+  localStorage.setItem('ai_base_url', document.getElementById('aiBaseUrl').value.trim());
+  localStorage.setItem('ai_model', document.getElementById('aiModel').value.trim());
+  localStorage.setItem('ai_key', document.getElementById('aiKey').value.trim());
+  alert('已保存，只存在这台手机上');
+}
+function renderAiChat() {
+  const box = document.getElementById('aiChat');
+  if (!box) return;
+  if (!aiMessages.length) { box.innerHTML = '<p style="color:#999;text-align:center;padding:40px 0;">在这里问 AI，比如报价怎么写、客户怎么跟进</p>'; return; }
+  box.innerHTML = aiMessages.map(m => `<div style="margin-bottom:12px;"><b>${m.role === 'user' ? '我' : 'AI'}：</b><div style="white-space:pre-wrap;margin-top:4px;">${m.content}</div></div>`).join('');
+}
+async function sendAi() {
+  const key = localStorage.getItem('ai_key') || '';
+  if (!key) return alert('先去“设置”里填密钥');
+  const text = document.getElementById('aiInput').value.trim();
+  if (!text) return;
+  document.getElementById('aiInput').value = '';
+  aiMessages.push({ role: 'user', content: text });
+  renderAiChat();
+  const base = (localStorage.getItem('ai_base_url') || 'https://dashscope.aliyuncs.com/compatible-mode/v1').replace(/\/$/, '');
+  const model = localStorage.getItem('ai_model') || 'qwen-plus';
+  try {
+    const res = await fetch(base + '/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+      body: JSON.stringify({ model, messages: aiMessages })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error((data && data.error && data.error.message) || ('请求失败 ' + res.status));
+    const reply = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '没有返回内容';
+    aiMessages.push({ role: 'assistant', content: reply });
+  } catch (e) {
+    aiMessages.push({ role: 'assistant', content: '出错了：' + e.message });
+  }
+  renderAiChat();
+}
+function showSettingsUser() {
+  const el = document.getElementById('settingsUser');
+  if (el) el.textContent = '当前账号：' + (user ? user.email : '未登录');
+  loadAiSettings();
 }
 function switchTab(name) {
-  const names = ['new','list','summary','balance','price','customers','products','inventory','report'];
+  const names = ['new','list','summary','balance','price','customers','products','inventory','report','overview','orders','quotes','ai','acquisition','employees','payroll','settings'];
   document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', names[i] === name));
   names.forEach(n => document.getElementById('tab-'+n).style.display = n === name ? 'block' : 'none');
   if (name === 'price') renderPrices();
+  if (name === 'quotes') fillQuoteCust();
+  if (name === 'ai') renderAiChat();
+  if (name === 'payroll') { if (!document.getElementById('payMonth').value) document.getElementById('payMonth').value = new Date().toISOString().slice(0, 7); fillSalaryEmpSelect(); }
   renderAll();
 }
 init();

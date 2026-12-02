@@ -47,14 +47,14 @@ textarea { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8p
 <div id="loginScreen" class="login-box">
   <div class="card">
     <h2 style="text-align:center;margin-bottom:16px;">风口订单系统</h2>
-    <input id="email" type="email" placeholder="邮箱">
+    <input id="email" type="text" placeholder="桌面用户名，如 fkadmin">
     <input id="password" type="password" placeholder="密码">
     <div class="btn-row">
       <button class="btn" onclick="login()">登录</button>
       <button class="btn btn-outline" onclick="signup()">注册</button>
     </div>
     <p id="loginMsg" style="color:#d93025;text-align:center;margin-top:8px;"></p>
-    <p style="color:#666;text-align:center;font-size:13px;margin-top:8px;">注册请用与桌面账号相同的邮箱和密码，一个账号手机和电脑同时用</p>
+    <p style="color:#666;text-align:center;font-size:13px;margin-top:8px;">用户名和密码都和桌面一样：先点注册，再点登录，一个账号手机和电脑同时用</p>
   </div>
 </div>
 
@@ -346,12 +346,13 @@ async function init() {
   const { data: { session } } = await sb.auth.getSession();
   if (session) { user = session.user; enterApp(); }
 }
+function toAuthEmail(v) { v = (v || '').trim(); return v.indexOf('@') >= 0 ? v : v + '@fengkou.local'; }
 async function signup() {
-  const { error } = await sb.auth.signUp({ email: email.value, password: password.value });
+  const { error } = await sb.auth.signUp({ email: toAuthEmail(email.value), password: password.value });
   loginMsg.textContent = error ? error.message : '注册成功，请登录';
 }
 async function login() {
-  const { data, error } = await sb.auth.signInWithPassword({ email: email.value, password: password.value });
+  const { data, error } = await sb.auth.signInWithPassword({ email: toAuthEmail(email.value), password: password.value });
   if (error) loginMsg.textContent = error.message;
   else { user = data.user; enterApp(); }
 }
